@@ -26,6 +26,32 @@ try{
  await page.keyboard.down('w');await page.waitForTimeout(1200);await page.keyboard.up('w');await render()
  await mode('drive');assert(await page.evaluate(()=>eden.s.speed>0&&document.getElementById('radar').clientWidth>100))
  console.log('Driving',await page.evaluate(()=>[eden.s.speed,eden.s.z,eden.frames,eden.draws,eden.sound.ctx?.state]));await snap('drive')
+ if(process.argv.includes('lap')){
+  await key('e');await mode('drive')
+  const result=await page.evaluate(async()=>{
+   const start=performance.now(),frames=eden.frames,held=new Set()
+   let impact=0
+   const press=(code,on)=>{
+    if(held.has(code)===on)return
+    if(on)held.add(code);else held.delete(code)
+    document.body.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,bubbles:true}))
+   }
+   while(eden.mode==='drive'&&performance.now()-start<78000){
+    const {s,race}=eden,p=race.path[race.next-1],[x,z]=race.point
+    const d=Math.hypot(s.x-x,s.z-z),offset=Math.max(0,d-Math.max(9,s.speed*.45))
+    const err=Math.atan2(x-s.x-p.dx*offset,s.z-z+p.dz*offset)-s.yaw
+    const angle=Math.atan2(Math.sin(err),Math.cos(err))
+    const turn=angle-.14*s.omega
+    const limit=Math.min(p.corner?Math.sqrt(100+14*Math.max(0,d-17)):37,Math.abs(angle)>.33?10:Math.abs(angle)>.14?17:37)
+    press('KeyW',s.speed<limit);press('KeyS',s.speed>limit+1);press('KeyD',turn>.045);press('KeyA',turn<-.045)
+    impact=Math.max(impact,s.impact)
+    await new Promise(resolve=>setTimeout(resolve,65))
+   }
+   for(const key of held)press(key,false)
+   return {seconds:eden.race.time,gate:eden.race.next,won:eden.race.won,impact,position:eden.race.position,avgFps:Math.round((eden.frames-frames)*1000/(performance.now()-start)),width:eden.renderer.domElement.width}
+  })
+  console.log('Real-time keyboard race',result);await snap('finish');assert(result.won)
+ }
  if(process.argv.includes('scenes')){
   for(const [name,x,z,yaw,hour] of [['tech',0,-800,0,18],['coast',320,1280,0,12],['forest',-960,330,0,6],['falls',-880,129,0,12],['industrial',1280,200,0,21],['tunnel',0,1000,Math.PI,21],['parking',-104,294,0,12],['highway',0,640,Math.PI/2,18]]){
    await page.evaluate(([x,z,a,h])=>{eden.opt.hour=h;eden.s.reset(x,z,a);eden.rig.fresh=true},[x,z,yaw,hour]);await render(5);await snap(name)
