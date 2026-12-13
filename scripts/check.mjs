@@ -1,8 +1,11 @@
 import {chromium} from 'playwright'
+import {existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 const gpu=process.argv.includes('gpu'),hardware=gpu||process.argv.includes('metal')
-const b=await chromium.launch({executablePath:hardware?chromium.executablePath():undefined,args:hardware?['--enable-unsafe-webgpu',...(process.platform==='darwin'?['--use-angle=metal']:[])]:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+const cached=chromium.executablePath().replace(/chromium-\d+\//,'chromium-1248/')
+const executablePath=process.env.CHROMIUM_PATH||(!existsSync(chromium.executablePath())&&existsSync(cached)?cached:hardware?chromium.executablePath():undefined)
+const b=await chromium.launch({executablePath,args:hardware?['--enable-unsafe-webgpu',...(process.platform==='darwin'?['--use-angle=metal']:[])]:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 try{
  const page=await b.newPage({viewport:{width:1280,height:720},offline:true})
  const errors=new Set()
