@@ -45,15 +45,17 @@ try {
         .first()
         .click()
   const mode = async (m) => assert.equal(await page.evaluate(() => eden.mode), m)
+  const noGPU = process.argv.includes('nogpu')
+  if (noGPU) await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
   await page.goto(
     pathToFileURL(process.argv.includes('launcher') ? 'index.html' : 'dist/SHUTO-EDEN.html').href +
       '?debug=1' +
-      (gpu ? '' : '&gl=1'),
+      (gpu || noGPU ? '' : '&gl=1'),
   )
   await ready()
   const backend = await page.evaluate(() => eden.backend)
   console.log(backend, 'menu')
-  assert.equal(backend, gpu ? 'WebGPU' : 'WebGL2')
+  assert.equal(backend, gpu && !noGPU ? 'WebGPU' : 'WebGL2')
   await snap('menu')
   assert(
     await page.evaluate(
