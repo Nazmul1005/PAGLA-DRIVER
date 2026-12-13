@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {texture,reflector,screenUV,uniform,vec2} from 'three/tsl'
+import {texture,reflector,screenUV,uniform,uv as texCoord,vec2} from 'three/tsl'
 import {height,district} from './Layout.js'
 export function canvasMap(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
@@ -20,6 +20,27 @@ function asphalt(ctx,w,h){
   }
   for(let y=0;y<h;y+=256){rect(512+s*352,y,8*s,75,'#b9ffff');rect(512+s*319,y,24*s,44,'#171e2e');for(let j=2;j<44;j+=6)rect(512+s*319,y+j,24*s,2,'#656073')}
  }
+ // Right-hand tile carries tire wear and corner paving without through lane markings.
+ ctx.save();ctx.translate(1536,512)
+ ctx.beginPath();ctx.rect(-512,-512,1024,1024);ctx.clip()
+ for(let corner=0;corner<4;corner++){
+  for(const lane of [84,255])for(const side of [-1,1]){
+   const x=lane+side*29,g=ctx.createLinearGradient(x-16,0,x+16,0)
+   g.addColorStop(0,'#05071a00');g.addColorStop(.5,'#01031145');g.addColorStop(1,'#05071a00')
+   rect(x-16,-512,32,1024,g)
+   ctx.beginPath();ctx.arc(512,512,512-x,Math.PI,Math.PI*1.5)
+   ctx.lineWidth=14;ctx.strokeStyle='#03071b1b';ctx.stroke()
+  }
+  ctx.beginPath();ctx.moveTo(352,512);ctx.lineTo(352,439)
+  ctx.quadraticCurveTo(352,352,439,352);ctx.lineTo(512,352)
+  ctx.lineTo(512,512);ctx.closePath();ctx.fillStyle='#575970';ctx.fill()
+  ctx.strokeStyle='#aaacc1';ctx.lineWidth=9;ctx.stroke()
+  for(let j=0;j<2;j++){
+   rect(416+j*48,363,2,149,'#242c40');rect(363,416+j*48,149,2,'#242c40')
+  }
+  ctx.rotate(Math.PI/2)
+ }
+ ctx.restore()
  const img=ctx.getImageData(0,0,w,h),data=img.data
  for(let i=0;i<data.length;i+=4){const f=.57+.75*Math.random();for(let j=i;j<i+3;j++)data[j]*=f}ctx.putImageData(img,0,0)
 }
@@ -32,13 +53,13 @@ function ripples(c,w,h){
 const asphaltMat=map=>new T.MeshStandardNodeMaterial({map,roughness:.54,metalness:.17})
 export class Roads{
  constructor(scene,solid){
-  const road=canvasMap(1024,1024,asphalt),grit=canvasMap(512,512,ripples);grit.colorSpace=T.NoColorSpace
+  const road=canvasMap(2048,1024,asphalt),grit=canvasMap(512,512,ripples);grit.colorSpace=T.NoColorSpace
   this.dry=asphaltMat(road);this.wet=asphaltMat(road);this.amount=uniform(.3)
   const mirror=reflector({resolutionScale:.46,bounces:false});this.plane=mirror.target;this.plane.rotation.x=-Math.PI/2;scene.add(this.plane)
-  const splat=texture(grit);mirror.uvNode=screenUV.flipX().add(splat.g.sub(.5).mul(vec2(.01,.105)))
+  const splat=texture(grit,texCoord().mul(vec2(2,1)));mirror.uvNode=screenUV.flipX().add(splat.g.sub(.5).mul(vec2(.01,.105)))
   this.wet.emissiveNode=mirror.rgb.mul(this.amount).mul(splat.r.mul(.85).add(.45))
   this.segments=[]
-  const intersection=new T.MeshStandardMaterial({color:0x363947,roughness:.53})
+  const concrete=new T.MeshStandardMaterial({color:0x363947,roughness:.53})
   const water=canvasMap(512,512,ripples);water.colorSpace=T.NoColorSpace;water.repeat.set(60,60)
   this.water=new T.MeshStandardMaterial({color:0x085686,metalness:.42,roughness:.28,bumpMap:water,bumpScale:1.8})
   const lakeSurface=new T.PlaneGeometry(128,128)
@@ -56,7 +77,11 @@ export class Roads{
   for(let a=-1600;a<=1600;a+=640)for(let b=-1600;b<=1600;b+=640){
    const p=[],uv=[],idx=[]
    for(let x=a;x<a+640&&x<=1600;x+=160)for(let z=b;z<b+640&&z<=1600;z+=160){
-    box(terrain,x,height(x,z)-.15,z,32,.3,32,0x343847)
+    const corner=p.length/3,y=height(x,z)
+    p.push(x-16,y,z-16,x-16,y,z+16,x+16,y,z+16,x+16,y,z-16)
+    uv.push(.5,0,.5,1,1,1,1,0)
+    idx.push(corner,corner+1,corner+2,corner,corner+2,corner+3)
+    if(y>0||z>=1120)box(terrain,x,(y-1.55)/2,z,32,y+1.5,32,0x19273e)
     if(x<1600&&z<1120){
      const k=district(x+80,z+80),lake=x===320&&(z===160||z===320)
      if(lake){
@@ -68,7 +93,7 @@ export class Roads{
       wall(-144,240,1,128,6,-5);wall(-80,176,128,1,6,-5);wall(-80,304,128,1,6,-5)
       box(terrain,-103,-5.2,240,84,.4,128,0x343c55);box(steel,-104,.6,240,80,1,128,0x283054)
       for(let i=-132;i<-72;i+=22)for(let j=185;j<300;j+=24){wall(i,j,2,2,5,-5);box(glow,i,0,j,17,.12,.42,0x55dfff)}
-      const ramp=new T.Mesh(new T.PlaneGeometry(Math.hypot(45,5),128),intersection);ramp.rotation.order='ZXY';ramp.rotation.set(-Math.PI/2,0,Math.atan(5/45));ramp.position.set(-38.5,-2.5,240);scene.add(ramp)
+      const ramp=new T.Mesh(new T.PlaneGeometry(Math.hypot(45,5),128),concrete);ramp.rotation.order='ZXY';ramp.rotation.set(-Math.PI/2,0,Math.atan(5/45));ramp.position.set(-38.5,-2.5,240);scene.add(ramp)
      }else box(terrain,x+80,-.27,z+80,128,.5,128,[0x3e435c,0x514751,0x204a37,0x897566,0x475876][k])
     }
     for(const alongX of [0,1]){
@@ -77,22 +102,23 @@ export class Roads{
      const n=height(X(80,0),Z(80,0))!==height(x,z)||height(x,z)!==height(X(160,0),Z(160,0))?16:1
      for(let j=0;j<=n;j++){
       const u=16+j*128/n,k=p.length/3
-      for(const v of [-16,16]){const xx=X(u,v),zz=Z(u,v);p.push(xx,height(xx,zz),zz);uv.push(v/32+.5,u/32)}
+      for(const v of [-16,16]){const xx=X(u,v),zz=Z(u,v);p.push(xx,height(xx,zz),zz);uv.push(v/64+.25,u/32)}
       if(j)idx.push(...(alongX?[k-2,k-1,k,k,k-1,k+1]:[k-2,k,k-1,k,k+1,k-1]))
      }
      const put=(l,u,v,y,w,h,d,c)=>box(l,X(u,v),height(X(u,v),Z(u,v))+y,Z(u,v),alongX?d:w,h,alongX?w:d,c)
      const high=Math.abs(alongX?z:x)===640,sea=Z(80,0)>=1120
-     if(high||sea){
-      // Extend each ocean rail to meet the perpendicular rail inside the intersection.
-      // Short sections follow the graded bridge approaches without breaking the barrier.
+     if(high||sea||n>1){
+      // Every graded approach gets retaining walls and continuous guardrails.
+      // The last two meters join the perpendicular rail at elevated junctions.
       for(let i=0;i<n;i++){
        const length=128/n,start=16+i*length,end=start+length
        const y0=height(X(start,0),Z(start,0)),y1=height(X(end,0),Z(end,0))
-       box(steel,X(start+length/2,0),Math.min(y0,y1)-.8,Z(start+length/2,0),alongX?length:32,1.55,alongX?32:length,0x19273e)
-       const a=sea&&i===0?14:start,b=sea&&i===n-1?146:end
+       const base=Math.min(y0,y1)
+       box(steel,X(start+length/2,0),(base-1.55)/2,Z(start+length/2,0),alongX?length:32,base+1.5,alongX?32:length,0x19273e)
+       const a=(sea||y0>0)&&i===0?14:start,b=(sea||y1>0)&&i===n-1?146:end
        for(const s of [-1,1]){
-        if(alongX&&z===1120&&s<0)continue
-        wall(X((a+b)/2,14*s),Z((a+b)/2,14*s),alongX?b-a:.6,alongX?.6:b-a,1.05+Math.abs(y1-y0),Math.min(y0,y1))
+        if(alongX&&z===1120&&s<0&&n===1)continue
+        wall(X((a+b)/2,14*s),Z((a+b)/2,14*s),alongX?b-a:.6,alongX?.6:b-a,1.05+Math.abs(y1-y0),base)
        }
       }
      }
