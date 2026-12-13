@@ -765,6 +765,28 @@ output {
     top: 45%;
   }
 }
+
+.brand div {font:800 1em Body;letter-spacing:.34em;color:#fff}
+.brand {margin-bottom:1.45em}
+.brand div:before{content:'';width:1.75em;height:1.05em;background:radial-gradient(circle at 46% center,#f42a41 0 29%,#006a4e 31%)}
+.brand em:first-of-type{display:none}
+[data-mode='home'] nav button {height:2.27em}
+[data-mode='home'] nav button[data-act='divisions']:not(.current){background:#062c2ef0;color:#7affd1}
+[data-mode='divisions'] section {width:min(57em,90vw);left:50%;top:50%;transform:translate(-50%,-50%);max-height:78vh;background:linear-gradient(130deg,#051829fa,#071321f2);border-top:2px solid #65f0c2}
+[data-mode='divisions'] section>small {color:#65f0c2}
+.destinations {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.63em}
+.destinations button{position:relative; text-align:left;gap:1em;min-height:5.55em;padding:.82em 1em;background-color:#ffffff0a;border:1px solid #d7fff32b;border-radius:.32em;}
+.destinations svg{width:4.6em;height:3.2em;color:var(--ink);stroke-width:3}
+.destinations circle{fill:currentColor;stroke:none;opacity:.22}
+.destinations strong{font:italic 800 1.55em Cond;text-transform:uppercase;letter-spacing:.015em}
+.destinations b{font:700 1.01em Bangla;color:var(--ink);margin-left:.3em;white-space:nowrap}
+.destinations small{font:600 .9em Body;color:#c1d5dd;letter-spacing:.01em;text-transform:none;margin-top:.14em}
+.destinations i{position:absolute;right:.5em;top:.45em;text-transform:uppercase;letter-spacing:.08em;font:800 .65em Body;color:#7affd1}
+.destinations [aria-current=true]{background-color:#0f433f9e;border-color:#62d9ba}
+#damage{right:0;bottom:10em;background:#230e16de;color:#ffe6b9;padding:.45em .7em;font-size:.91em;border-right:3px solid #ff9149}
+#damage strong{color:#ffa36b}
+#place span{color:#aaf2d7}
+@media(max-width:740px){.destinations{grid-template-columns:1fr}.destinations button{min-height:4.2em}.destinations svg{height:2.5em}}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

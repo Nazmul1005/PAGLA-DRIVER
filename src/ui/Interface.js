@@ -1,3 +1,5 @@
+import {city} from '../world/Bangladesh.js'
+import {divisionCards} from './Divisions.js'
 import { tune } from '../vehicles/Cars.js'
 import { events } from '../gameplay/Race.js'
 import { district, districts } from '../world/Layout.js'
@@ -17,6 +19,7 @@ const icons = {
   full: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
   mute: 'M3 9v6h4l6 5V4L7 9zM16 9q3 3 0 6m3-9q6 6 0 12',
   off: 'M3 9v6h4l6 5V4L7 9zM17 10l5 5m0-5l-5 5',
+  divisions: 'M2 6h17l3 3-3 3H2zM13 12v10M10 6V2M14 6V2M10 12v10',
   pin: 'M19 10q0 5-7 12Q5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
   map: 'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15',
   back: 'M20 12H4l7-7M4 12l7 7',
@@ -71,7 +74,7 @@ const menu = (rows) =>
   rows.map(([cmd, label]) => button(cmd, ico(cmd) + label + '<i>' + ico('arrow') + '</i>')).join('') +
   '</nav>'
 const title = (name, tag = 'Shuto Eden') => '<small>' + tag + '</small><h2>' + name + '</h2>'
-const logo = '<div class="brand"><b>SHUTO</b><b>EDEN</b><div><em></em>首都エデン<em></em></div></div>'
+const logo = '<div class="brand"><b>SHUTO</b><b>EDEN</b><div><em></em>BANGLADESH<em></em></div></div>'
 const balance = (p) => '<span class="balance"><strong>CR</strong>' + fmt(p.credits) + '</span>'
 const paint = ['#e1edff', '#29c8fa', '#ff2156', '#ec7327', '#ffee53', '#8c46fa', '#23e69c', '#171728']
 const row = (a, b) => '<div class="row"><span>' + a + '</span>' + b + '</div>'
@@ -145,7 +148,7 @@ export class Interface {
     this.last = 0
     if (m === 'drive') {
       hud.innerHTML =
-        '<div id="place"></div><div id="climate"></div><div id="progress"></div><div id="compass"></div><div id="count"></div><div id="mini"><canvas id="radar" width="384" height="384"></canvas><span>' +
+        '<div id="damage"></div><div id="place"></div><div id="climate"></div><div id="progress"></div><div id="compass"></div><div id="count"></div><div id="mini"><canvas id="radar" width="384" height="384"></canvas><span>' +
         key(k.map) +
         ' MAP</span></div><div id="meter"><small>' +
         g.s.spec.name +
@@ -167,6 +170,7 @@ export class Interface {
         menu([
           ...(p.started ? [['drive', 'Continue']] : []),
           ['new', 'New Game'],
+          ['divisions', 'Division · '+city.name],
           ['free', 'Free Roam'],
           ['events', 'Race Events'],
           ['garage', 'Garage'],
@@ -191,6 +195,8 @@ export class Interface {
         '</footer>'
     } else {
       let body = ''
+      if (m==='loading') body=title('Preparing streets…','Bangladesh')
+      if (m==='divisions') body=title('Choose a division','Bangladesh · Free roam')+divisionCards()+'<p>Select a city to drive. Cars and credits travel with you. Each city remembers your last stop.</p>'
       if (m === 'pause')
         body =
           title('Paused', r ? r.event.name : 'Free roam') +
@@ -199,6 +205,7 @@ export class Interface {
             ['map', 'World Map'],
             ...(!r
               ? [
+                  ['divisions','Change division'],
                   ['garage', 'Garage'],
                   ['events', 'Race Events'],
                 ]
@@ -219,7 +226,7 @@ export class Interface {
           '<p>SHUTO EDEN is an original procedural racing game. The city, vehicles, characters, weather and soundscape are built in your browser.</p>' +
           row('Design and development', 'Codex') +
           row('Rendering', 'Three.js') +
-          row('Typography', 'Orbitron · Barlow') +
+          row('Typography', 'Orbitron · Barlow · Noto Sans Bengali') +
           row('Active renderer', g.backend) +
           button('tour', 'Tour the city', '', 'primary')
       if (m === 'results')
@@ -336,13 +343,13 @@ export class Interface {
           '<p>Win a new event to unlock the next route.</p>'
       if (m === 'map')
         body =
-          title('World map', p.found.length + ' / ' + landmarks.length + ' landmarks') +
+          title(city.name+' · '+city.river, p.found.length + ' / ' + landmarks.length + ' landmarks') +
           '<canvas id="world" width="880" height="880"></canvas>' +
           (r
             ? '<p>' + r.event.name + ' · Checkpoint ' + r.next + '</p>'
-            : '<p>Click to set a waypoint. Pink numbers mark events.</p>' +
+            : '<p>Click a road to navigate. Pink numbers mark races.</p>' +
               (g.waypoint ? button('clear', 'Clear waypoint') : '') +
-              button('events', 'Race events'))
+              button('events', 'Race events')+button('divisions','Change division')+button('landmark',city.landmark))
       if (m === 'guide')
         body =
           title('Controls') +
@@ -351,7 +358,7 @@ export class Interface {
               row(b, button('bind', g.binding === a ? 'Press a key' : keyName(k[a]), a, 'keybind')),
             )
             .join('') +
-          '<p>Click a binding to change it. Arrow keys also drive. Drag to look around. Brake to a stop and hold to reverse.</p><p>Gamepad · RT / LT pedals, left stick steering, A handbrake, B back, X interact, Y camera, LB recover, RB tour, View map, Start pause.</p>' +
+          '<p>Keep left. Recover to repair crash damage and return to the road. Click a binding to change it. Arrow keys also drive. Drag to look around. Brake to a stop and hold to reverse.</p><p>Gamepad · RT / LT pedals, left stick steering, A handbrake, B back, X interact, Y camera, LB recover, RB tour, View map, Start pause.</p>' +
           button('bindings', 'Reset bindings', '', 'secondary')
       if (m === 'settings') {
         const select = (id, label, items, values) =>
@@ -427,10 +434,10 @@ export class Interface {
         '</header><section>' +
         body +
         '</section>' +
-        (m === 'results' ? '' : '<footer>' + button('back', key('Esc') + ' Back') + '</footer>')
+        (['results','loading'].includes(m) ? '' : '<footer>' + button('back', key('Esc') + ' Back') + '</footer>')
       if (m === 'map') drawMap($('world'), g, true)
     }
-    this.highlight(ui.querySelector(m === 'confirm' ? 'section [data-act=back]' : 'nav button'))
+    this.highlight(ui.querySelector(m==='divisions'?'[aria-current=true]':m === 'confirm' ? 'section [data-act=back]' : 'nav button'))
     if (m === 'garage')
       for (const b of ui.querySelectorAll('.swatch')) b.setAttribute('aria-label', b.firstChild.title)
   }
@@ -458,7 +465,8 @@ export class Interface {
     const point = r?.point || g.waypoint,
       d = point ? g.distance(point) : 0
     drawMap($('radar'), g)
-    html('place', ico('pin') + districts[district(s.x, s.z)])
+    html('place', ico('pin') + '<span>'+city.name+'</span> · ' + districts[district(s.x, s.z)])
+    html('damage',s.damage>.005?'<strong>Damage '+Math.max(1,Math.round(s.damage*100))+'%</strong> &nbsp; '+key(g.opt.keys.recover)+' Repair':'')
     html(
       'climate',
       ico(g.weather ? 'cloud' : g.sky.night > 0.5 ? 'moon' : 'sun') +

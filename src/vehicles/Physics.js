@@ -1,5 +1,6 @@
 import { height, clamp, surface } from '../world/Layout.js'
 import { cars } from './Cars.js'
+import { resolveContacts } from './Contacts.js'
 export const step = 1 / 120
 // Body-frame dynamic bicycle. Yaw is clockwise from north. Forces in N, lengths in m.
 export class Physics {
@@ -7,7 +8,7 @@ export class Physics {
     this.spec = spec
     this.reset()
   }
-  reset(x = 4, z = 80, yaw = 0) {
+  reset(x = -4, z = 80, yaw = 0) {
     Object.assign(this, {
       x,
       z,
@@ -27,6 +28,10 @@ export class Physics {
       throttle: 0,
       slip: 0,
       impact: 0,
+      collision: null,
+      scrape: 0,
+      damage: 0,
+      panels: { front: 0, rear: 0, left: 0, right: 0 },
       ax: 0,
       travel: 0,
     })
@@ -66,7 +71,8 @@ export class Physics {
       pedal > 0
         ? c.acc * (1 - 0.58 * ratio) + (0.00065 * limit * limit + 0.17 - c.acc * 0.42) * ratio ** 3
         : 5 * (1 - V / 13)
-    const drive = this.throttle * Math.sign(pedal) * Math.max(0, power) * (this.shift ? 0.38 : 1)
+    const drive = this.throttle * Math.sign(pedal) * Math.max(0, power) * (this.shift ? 0.38 : 1) *
+      (1 - 0.32 * this.damage - 0.16 * this.panels.front)
     const resist = Math.min(V / dt, drag + this.brake * (hand ? 5.5 : c.braking))
     const a = 1.22,
       b = 1.43,
@@ -95,49 +101,12 @@ export class Physics {
       1,
     )
     this.yaw += this.omega * dt
-    let vx = this.speed * sa + this.side * ca,
+    const vx = this.speed * sa + this.side * ca,
       vz = -this.speed * ca + this.side * sa
     this.x += vx * dt
     this.z += vz * dt
     this.travel += V * dt
-    // Two discs approximate the chassis and resolve wall-normal impulses.
-    this.impact = Math.max(0, this.impact - 45 * dt)
-    for (let end = -1; end <= 1; end += 2) {
-      const x = this.x + sa * end * 1.14,
-        z = this.z - ca * end * 1.14
-      for (const wall of world.near(x, z)) {
-        let dx = x - clamp(x, wall.l, wall.r),
-          dz = z - clamp(z, wall.t, wall.b),
-          d = Math.hypot(dx, dz)
-        if (d >= 1 || d === 0) continue
-        dx /= d
-        dz /= d
-        this.x += dx * (1 - d)
-        this.z += dz * (1 - d)
-        const j = Math.max(0, -vx * dx - vz * dz)
-        vx += dx * j * 1.19
-        vz += dz * j * 1.19
-        this.impact = Math.max(this.impact, j)
-        this.omega *= 0.75
-      }
-    }
-    for (const t of traffic) {
-      let dx = this.x - t.x,
-        dz = this.z - t.z,
-        ds = dx * dx + dz * dz
-      if (ds >= 8.41 || ds === 0) continue
-      const d = Math.sqrt(ds)
-      dx /= d
-      dz /= d
-      this.x += dx * (2.9 - d) * 0.5
-      this.z += dz * (2.9 - d) * 0.5
-      const j = (Math.max(0, (t.vx - vx) * dx + (t.vz - vz) * dz) * 1.6 * 1350) / (1350 + m)
-      vx += dx * j
-      vz += dz * j
-      this.impact = Math.max(this.impact, j)
-    }
-    this.speed = vx * sa - vz * ca
-    this.side = vx * ca + vz * sa
+    resolveContacts(this, world, traffic, inertia, dt)
     this.roll += dt * 8 * ((fy + ry) * 0.0055 - this.roll)
     this.pitch += dt * 9 * (this.ax * 0.0045 - this.pitch)
     this.bounce +=

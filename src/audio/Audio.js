@@ -99,6 +99,8 @@ export class Sound {
     this.combustion = hiss(230, 0.83)
     this.tires = hiss(950, 9)
     this.scrub = hiss(730, 1.1)
+    this.metal = hiss(1780, 2.2)
+    this.hitPan = pan()
     this.wind = hiss(560, 0.65, 'lowpass')
     this.rain = hiss(4700, 0.52)
     this.rainSide = hiss(2100, 0.79)
@@ -106,7 +108,6 @@ export class Sound {
     this.falls = hiss(1700, 0.4, 'bandpass', this.fallsPan)
     this.rails = hiss(540, 0.65, 'bandpass', this.railPan)
     this.motor = tone('triangle', this.railPan)
-    this.lastImpact = 0
     this.hitTime = -1
   }
 
@@ -160,7 +161,6 @@ export class Sound {
     set(this.drive.gain, running ? 1 : 0, 0.028)
     if (!running) {
       this.gear = null
-      this.lastImpact = 0
       return
     }
     set(this.cabin.frequency, cockpit ? 1560 : 15500, 0.071)
@@ -183,6 +183,7 @@ export class Sound {
     const skid = clamp((s.slip + s.brake * 0.22) * Math.min(1, speed / 5), 0, 1)
     voice(this.tires, skid * 0.81, 840 + speed * 4 + Math.sin(t * 35) * 57)
     voice(this.scrub, skid * 0.32 + speedRatio * 0.077, 490 + speed * 9)
+    voice(this.metal, s.scrape * (0.26 + 0.09 * Math.sin(92 * t)), 1210 + speed * 24)
     voice(this.wind, speedRatio ** 1.7 * (cockpit ? 0.16 : 0.42), 345 + speed * 10)
     const weather = rain * (inTunnel ? 0.12 : 1)
     voice(this.rain, 0.105 * weather)
@@ -216,13 +217,19 @@ export class Sound {
       this.burst(2350, 0, 0.217, 0.224)
     }
     this.gear = s.gear
-    if (s.impact > this.lastImpact + 1.7 && t - this.hitTime > 0.095) {
-      const strength = Math.min(1, s.impact / 18)
+    if (s.collision?.age < 0.15 && s.collision !== this.lastHit && t - this.hitTime > 0.095) {
+      const strength = Math.min(1, s.collision.change / 18)
+      this.lastHit = s.collision
       this.hitTime = t
-      this.burst(152, 35, 0.59 * strength, 0.458)
-      this.burst(3150, 0, 1.39 * strength, 0.515)
-      this.burst(748, 395, 0.135 * strength, 0.265, 0.046)
+      set(this.hitPan.pan, clamp(s.collision.right * 0.74, -1, 1), 0.006)
+      this.burst(152, 35, 0.59 * strength, 0.458, 0, this.hitPan)
+      this.burst(3150, 0, 1.39 * strength, 0.515, 0, this.hitPan)
+      this.burst(748, 395, 0.135 * strength, 0.265, 0.046, this.hitPan)
+      if (strength > 0.65) {
+        for (let i = 0; i < 6; i++) {
+          this.burst(7500, 0, 0.24 * strength, 0.16, 0.06 + i * i * 0.013, this.hitPan)
+        }
+      }
     }
-    this.lastImpact = s.impact
   }
 }

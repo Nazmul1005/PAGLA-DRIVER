@@ -38,9 +38,9 @@ export class Rig {
         distance = (garage ? 9.3 : 8.1) * Math.max(1, 1.68 / wide)
       const tx = sin(angle),
         tz = cos(angle)
-      pos.set(4 - tx * distance, garage ? 1.78 : 1.26 + 0.06 * cos(time * 0.31), 80 + tz * distance)
+      pos.set(x - tx * distance, y + (garage ? 1.78 : 1.26 + 0.06 * cos(time * 0.31)), z + tz * distance)
       const offset = distance * (garage ? 0.116 : 0.1) * wide
-      aim.set(4 - tz * offset, garage ? 1.1 : 1.43, 80 - tx * offset)
+      aim.set(x - tz * offset, y + (garage ? 1.1 : 1.43), z - tx * offset)
       f = 36
     } else if (mode === 'tour') {
       const stop = Math.floor(this.elapsed / 10) % 5,
@@ -71,7 +71,7 @@ export class Rig {
       )
       f += i === 2 ? 15 : 3
     } else {
-      const follow = yaw + (speed < -1 ? PI : 0)
+      const follow = yaw + (speed < -1 && !s.impact ? PI : 0)
       this.yaw = this.fresh
         ? follow
         : this.yaw + atan2(sin(follow - this.yaw), cos(follow - this.yaw)) * (1 - Math.exp(-dt * 7))
@@ -96,6 +96,13 @@ export class Rig {
     cam.fov = this.fresh ? f : cam.fov + (f - cam.fov) * (1 - Math.exp(-dt * 9))
     cam.position.copy(pos)
     cam.lookAt(aim)
+    // Short, damped recoil, aligned to the impact and gentler inside the car.
+    if (mode === 'drive' && s.collision?.age < 0.48) {
+      const { change, age, right, rear } = s.collision
+      const jolt = Math.min(1, change / 22) * Math.exp(-9 * age) * (i === 2 ? 0.55 : 1)
+      cam.rotateX(jolt * (0.038 * sin(age * 76) - 0.016 * rear))
+      cam.rotateZ(jolt * 0.055 * right * cos(age * 42))
+    }
     cam.updateProjectionMatrix()
     this.fresh = false
   }

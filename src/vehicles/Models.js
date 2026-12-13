@@ -114,6 +114,109 @@ const shapes = [
   [0.49, 0.85, 1.24, -0.49, 0.36, 1.45, 0.898, 1.36, 1.03],
 ]
 
+// The same cars can travel between divisions. Keep the registration on the car.
+function registration(index) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 384
+  canvas.height = 160
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#f3f7f1'
+  ctx.fillRect(0, 0, 384, 160)
+  ctx.fillStyle = '#142322'
+  ctx.textAlign = 'center'
+  ctx.font = '700 64px Bangla'
+  ctx.fillText('ঢাকা মেট্রো-গ', 192, 65, 366)
+  ctx.font = '700 72px Bangla'
+  ctx.fillText(['১২-৭০৩১', '১৪-৮২৬৪', '১৫-২৭৪৯', '১৯-৪০৮২', '২০-৬৯১৫'][index], 192, 142)
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  return new T.MeshBasicMaterial({ map })
+}
+
+// Work from the original vertices on each impact so damage is reversible and
+// independent of frame rate. A shared displacement field keeps adjoining
+// panels, lights, trim and glass in contact as the hood or trunk buckles.
+function damageModel(body) {
+  let parts, previous
+  const unit = (v) => Math.min(1, Math.max(0, v))
+  return (s) => {
+    if (previous === s.collision || (!previous && !s.collision)) return
+    previous = s.collision
+    parts ??= body.children.filter((mesh) => mesh.isMesh).map(({ geometry }) => ({
+      geometry,
+      rest: geometry.attributes.position.array.slice(),
+      normals: geometry.attributes.normal.array.slice(),
+    }))
+    for (const { geometry, rest, normals } of parts) {
+      const { position, normal } = geometry.attributes
+      if (!s.damage) {
+        position.array.set(rest)
+        normal.array.set(normals)
+        normal.needsUpdate = true
+      } else {
+        const p = s.panels
+        for (let i = 0; i < rest.length; i += 3) {
+          const x = rest[i], y = rest[i+1], z = rest[i+2]
+          const side = x < 0 ? p.left : p.right
+          const end = z < 0 ? p.front : p.rear
+          const edge = unit((Math.abs(z) - 1.14) / 1.08)
+          const crush = end * edge * (1 + 0.27 * side * Math.abs(x))
+          const dent = side * unit((Math.abs(x)-0.61)/0.36) * unit(1.26-Math.abs(z)*0.45)
+          const fold = Math.sin(z * 18 + x * 3) * Math.sin(y * 8 + z)
+          position.array[i] = x * (1 - dent * (0.18 + fold * 0.055))
+          position.array[i+1] = y + crush * (0.062 * fold + (y - 0.38) * (1-edge) * 1.45) + dent * fold * 0.051
+          position.array[i+2] = z - Math.sign(z) * crush * (0.35 + 0.051 * fold)
+        }
+        geometry.computeVertexNormals()
+      }
+      position.needsUpdate = true
+    }
+  }
+}
+
+// Ballistic metal sparks. Hold the point of contact in world space, even if
+// the chassis spins or bounces away during the next few frames.
+function sparks(root) {
+  const count = 26, point = new V(), direction = new V()
+  const start = new V(), scale = new V(), target = new V(), transform = new T.Matrix4(), m = new T.Matrix4()
+  let object, previous
+  return (s) => {
+    const hit = s.collision
+    if (!hit || hit.age > 0.45 || hit.change < 5) {
+      if (object) object.visible = false
+      return
+    }
+    if (!object) {
+      object = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial({
+        color: new T.Color(5, 2.6, 0.43), toneMapped: false,
+      }), count)
+      object.frustumCulled = false
+      root.add(object)
+    }
+    if (hit !== previous) {
+      start.set(hit.right, 0.42, hit.rear).applyQuaternion(root.quaternion).add(root.position)
+      previous = hit
+    }
+    object.visible = true
+    object.count = 0
+    const t = hit.age, size = Math.min(1, hit.change / 23)
+    transform.compose(root.position, root.quaternion, root.scale).invert()
+    for (let i = 0; i < count * size; i++) {
+      if (t > 0.16 + (i % 7) * 0.045) continue
+      const speed = 1.5 + 0.63 * (i % 8)
+      direction.set(Math.cos(i * 2.4) * speed, 0.44 * (i % 9) - t * 4.905, Math.sin(i * 2.4) * speed)
+      point.copy(start).addScaledVector(direction, t).applyMatrix4(transform)
+      if (point.y < 0.03) continue
+      direction.y -= t * 4.905
+      direction.transformDirection(transform)
+      m.lookAt(point, target.copy(point).add(direction), object.up)
+      m.scale(scale.set(0.015, 0.015, 0.14 - 0.25 * t)).setPosition(point)
+      object.setMatrixAt(object.count++, m)
+    }
+    object.instanceMatrix.needsUpdate = true
+  }
+}
+
 export function createCar(index = 0, paintHex = 0xf2f6ff) {
   const [nose, tail, roof, front, rear, end, track, base, wing] = shapes[index]
   const root = new T.Group(),
@@ -339,8 +442,7 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
   flame.depthWrite = false
   flame.blending = T.AdditiveBlending
   // Plate, badge and contrasting side vents.
-  box(black, 0, 0.47, 2.219, 0.427, 0.16, 0.046, 0.02)
-  box(tire, 0, 0.47, 2.244, 0.395, 0.132, 0.012, 0.005)
+  box(black, 0, 0.47, 2.219, 0.497, 0.213, 0.052, 0.02)
   for (const s of sides) {
     box(black, s * 0.649, 0.478, 2.213, 0.309, 0.083, 0.027, 0.013)
     for (let i = -2; i < 3; i++)
@@ -370,20 +472,9 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
     }
   }
   jet.finish()
-  const glyphs = ['111100110100111', '110101101101110', '111100110100111', '101111111111101']
-  glyphs.forEach((glyph, g) => {
-    for (let i = 0; i < 15; i++)
-      if (glyph[i] === '1')
-        box(
-          light,
-          ((g - 1.5) * 4 + (i % 3) - 1) * 0.019,
-          0.47 + (2 - Math.floor(i / 3)) * 0.017,
-          2.252,
-          0.019,
-          0.017,
-          0.003,
-        )
-  })
+  const plate = registration(index)
+  b.add(plate, new T.PlaneGeometry(0.465, 0.194), 0, 0.47, 2.25)
+  b.add(plate, new T.PlaneGeometry(0.434, 0.18), 0, 0.27, -2.258, 0, PI)
   if (index === 0 || index === 4) box(red, 0, tail - 0.125, 2.234, 1.61, 0.028, 0.014)
   for (const s of sides) {
     b.add(glow, new T.PlaneGeometry(0.98, 0.376), s * 0.597, tail - 0.144, 2.279)
@@ -438,8 +529,11 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
   const driver = buildCabin(body, b, roof, wind, { black, paint, cyan, chrome, tire, light })
   bounce.finish()
   b.finish()
-  const eye = new V(-0.399, 1.09, 0.241)
+  const deform = damageModel(body), particles = sparks(root)
+  const eye = new V()
   function update(s, dt, cockpit = false) {
+    deform(s)
+    particles(s)
     body.position.y = s.heave || 0
     body.rotation.set(s.pitch || 0, 0, s.roll || 0)
     const t = Math.tan(s.steer || 0)
@@ -448,19 +542,19 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
       wheel.rim.rotation.x -= ((s.speed || 0) * dt) / 0.346
     }
     red.color.set(s.brake > 0.05 ? 0xff8792 : 0xff163b)
-    glow.opacity = s.brake > 0.05 ? 0.84 : 0.32
-    beam.opacity = 0.285
+    glow.opacity = (s.brake > 0.05 ? 0.84 : 0.32) * (1 - (s.panels?.rear || 0))
+    beam.opacity = 0.285 * (1 - (s.panels?.front || 0))
     flame.opacity =
       s.shift > 0 && s.throttle > 0.4
         ? 0.94
         : s.rpm > 5500 && s.throttle > 0.76
           ? 0.46 + 0.161 * Math.sin(s.rpm * 0.12)
           : 0
-    flame.visible = flame.opacity > 0
+    flame.visible = flame.opacity > 0 && !(s.panels?.rear > 0.12)
     glass.opacity = cockpit ? 0.025 : 0.64
     driver(s, cockpit)
     eye
-      .set(-0.399, Math.min(1.11, roof - 0.14) - 0.016, 0.292)
+      .set(0.399, Math.min(1.11, roof - 0.14) - 0.016, 0.292)
       .applyQuaternion(body.quaternion)
       .add(body.position)
   }
@@ -499,28 +593,28 @@ function buildCabin(body, b, roof, wind, { black, paint, cyan, chrome, tire, lig
   box(black, 0, 0.707, -0.391, 1.529, 0.168, 0.087, 0.024)
   box(chrome, 0, 0.726, -0.345, 1.512, 0.008, 0.015)
   box(cyan, 0, 0.731, -0.336, 1.491, 0.004, 0.007)
-  for (let i = 0; i < 5; i++) box(chrome, 0.383, 0.744 + 0.011 * i, -0.346, 0.349, 0.004, 0.009)
+  for (let i = 0; i < 5; i++) box(chrome, -0.383, 0.744 + 0.011 * i, -0.346, 0.349, 0.004, 0.009)
   for (let i = 0; i < 3; i++) {
     bar(chrome, [-0.106 + i * 0.106, 0.668, -0.35], [-0.106 + i * 0.106, 0.668, -0.334], 0.028, 16)
     bar(tire, [-0.106 + i * 0.106, 0.668, -0.334], [-0.106 + i * 0.106, 0.668, -0.323], 0.022, 16)
     box(light, -0.106 + i * 0.106, 0.682, -0.321, 0.004, 0.009, 0.003)
   }
   // Floating instrument binnacle with a tachometer and illuminated ticks.
-  box(black, -0.399, 0.817, -0.407, 0.39, 0.137, 0.142, 0.049)
-  box(tire, -0.399, 0.823, -0.332, 0.303, 0.097, 0.024, 0.012)
+  box(black, 0.399, 0.817, -0.407, 0.39, 0.137, 0.142, 0.049)
+  box(tire, 0.399, 0.823, -0.332, 0.303, 0.097, 0.024, 0.012)
   for (let i = 0; i < 19; i++)
-    box(i < 16 ? light : cyan, -0.526 + 0.014 * i, 0.861, -0.318, 0.002, i % 3 ? 0.005 : 0.011, 0.002)
+    box(i < 16 ? light : cyan, 0.272 + 0.014 * i, 0.861, -0.318, 0.002, i % 3 ? 0.005 : 0.011, 0.002)
   const tach = new T.Mesh(new T.BoxGeometry(1, 0.013, 0.004), cyan)
-  tach.position.set(-0.526, 0.839, -0.317)
+  tach.position.set(0.272, 0.839, -0.317)
   body.add(tach)
   for (const side of sides)
     for (let i = 0; i < 5; i++) {
-      box(light, -0.4 + side * 0.086, 0.809 + i * 0.005, -0.318, 0.041 + i * 0.005, 0.0018, 0.002)
+      box(light, 0.4 + side * 0.086, 0.809 + i * 0.005, -0.318, 0.041 + i * 0.005, 0.0018, 0.002)
     }
-  const column = group(body, -0.399, 0.743, -0.132),
+  const column = group(body, 0.399, 0.743, -0.132),
     wheel = group(column)
   column.rotation.x = -0.25
-  bar(black, [-0.399, 0.676, -0.46], [-0.399, 0.743, -0.132], 0.047, 16)
+  bar(black, [0.399, 0.676, -0.46], [0.399, 0.743, -0.132], 0.047, 16)
   const hub = batch(wheel)
   hub.add(black, new T.TorusGeometry(0.161, 0.0175, 10, 44))
   hub.box(black, 0, 0, 0, 0.135, 0.108, 0.059, 0.027)
@@ -538,7 +632,7 @@ function buildCabin(body, b, roof, wind, { black, paint, cyan, chrome, tire, lig
   }
   hub.finish()
   // Helmet, reflective visor, suit, boots, two shoulder belts.
-  const torso = group(body, -0.399, 0.536, 0.263),
+  const torso = group(body, 0.399, 0.536, 0.263),
     suit = batch(torso)
   const head = group(torso, 0, height - 0.536, -0.046),
     helmet = batch(head)
@@ -580,7 +674,7 @@ function buildCabin(body, b, roof, wind, { black, paint, cyan, chrome, tire, lig
     torso.rotation.x = (s.pitch || 0) * 0.88
     wheel.rotation.z = -Math.atan((s.steer || 0) * 4.7)
     tach.scale.x = 0.25 * Math.min(1, (s.rpm || 850) / 8100)
-    tach.position.x = -0.526 + tach.scale.x * 0.5
+    tach.position.x = 0.272 + tach.scale.x * 0.5
     for (const { i, upper, lower } of arms) {
       shoulder
         .set(0.175 * i, 0.327, 0.009)

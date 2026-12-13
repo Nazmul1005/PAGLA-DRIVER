@@ -283,6 +283,10 @@ export class Game {
         this.persist()
         this.ui.show()
         break
+      case 'landmark':
+        this.waypoint=landmarks[6].slice(0,2)
+        this.ui.show()
+        break
       case 'clear':
         this.waypoint = null
         this.ui.show()

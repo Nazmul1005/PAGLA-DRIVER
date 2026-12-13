@@ -1,18 +1,18 @@
 import * as T from 'three'
+import { city } from './Bangladesh.js'
 
-// All signs, windows, shopfronts and plant cutouts share one texture.
-const swatches = ['#ff176f', '#08dfff', '#ff823a', '#9362ff', '#ff327a', '#2deeb9', '#ffca5d', '#25afff']
-const titles = [
-  '街角珈琲',
-  '電脳楽園',
-  '首都食堂',
-  '深夜市場',
-  '天空庭園',
-  '光速鉄道',
-  '東雲百貨',
-  '青空電気',
+// One texture for masonry, painted shop signs, street-level interiors, adverts and vegetation.
+const paints = ['#e3d7bd', '#c49178', '#f9dfb3', '#c1d4cb', '#acd3de', '#daa195', '#dbd5cc', '#d1b58c']
+const shops = [
+  ['#b62617', 'মায়ের দোয়া হোটেল', 'ভাত   •   মাছ   •   ভর্তা'],
+  ['#126746', 'সেবা ফার্মেসি', 'দিন রাত ২৪ ঘণ্টা খোলা'],
+  ['#174184', 'বন্ধু টেলিকম', 'মোবাইল বিক্রয় ও সার্ভিসিং'],
+  ['#e79619', 'বন্ধন মিষ্টান্ন ভাণ্ডার', 'দই   •   রসগোল্লা   •   সন্দেশ'],
+  ['#016377', 'বইঘর', 'বই ও স্টেশনারি'],
+  ['#872144', 'নকশা বস্ত্রালয়', 'শাড়ি   •   থ্রি পিস   •   পাঞ্জাবি'],
+  ['#30592a', 'সকালের বাজার', 'ফল ও সবজি'],
+  ['#9c291a', 'চায়ের আড্ডা', 'রঙ চা   •   দুধ চা   •   বিস্কুট'],
 ]
-const latin = ['KISSA', 'EDEN', 'YOKOCHO', 'NIGHT MART', 'SORA', 'EXPRESS', 'AKATSUKI', 'AOZORA']
 export function cityAtlas(random) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 2048
@@ -34,7 +34,7 @@ export function cityAtlas(random) {
   }
   function text(str, x, y, size, fill, width = 480) {
     c.fillStyle = fill
-    c.font = '900 ' + size + 'px Arial, sans-serif'
+    c.font = '700 ' + size + 'px Bangla, Arial, sans-serif'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillText(str, x, y, width)
@@ -48,127 +48,154 @@ export function cityAtlas(random) {
     fn()
     c.restore()
   }
+  const merchandise = ['#d5ad59', '#ce4825', '#498774', '#acbe6b', '#cfdae0', '#95aac4', '#f1e5bc']
+  const paint = () => merchandise[Math.floor(random() * merchandise.length)]
+  const localProduct = {
+    dhaka: 'বাকরখানি',
+    chattogram: 'মেজবানি খাবার',
+    sylhet: 'সাতরঙা চা',
+    rajshahi: 'খাঁটি আম',
+    khulna: 'সুন্দরবনের মধু',
+    barishal: 'পেয়ারা',
+    rangpur: 'হাঁড়িভাঙ্গা আম',
+    mymensingh: 'মুক্তাগাছার মণ্ডা',
+  }[city.id]
   for (let i = 0; i < 8; i++) {
-    const accent = swatches[i],
-      warm = [0, 2, 6].includes(i)
+    // Facades have exactly sixteen 64-pixel storeys. Crop at floor lines for shorter buildings.
     cell(i * 256, 0, 256, 1024, () => {
-      rect(shade(0, 0, 0, 1024, '#324567', '#273450', '#121e32', '#201c35'), 0, 0, 256, 1024)
-      const row = i % 3 === 0 ? 24 : 19,
-        col = i % 2 ? 11 : 16
-      for (let y = 2; y < 1024; y += row) {
-        const lit = random() > 0.85
-        rect('#0204159b', 0, y, 256, row * 0.86)
-        for (let x = 0; x < 256; x += col) {
-          const a = lit || random() > 0.75
-          const color = random() > 0.79 ? accent : warm ? '#ffba81' : '#a6eaff'
-          c.globalAlpha = a ? 0.18 + random() * 0.7 : 0.07 + random() * 0.1
-          rect(a ? color : '#6e8ec0', x, y, col - 1, row * 0.74)
-          if (a) {
-            rect('#fff', x, y, col - 1, 1.3)
-            rect('#020d1e', x, y + row * 0.35, random() * col, row * 0.4)
+      rect(paints[i], 0, 0, 256, 1024)
+      if (i === 1 || i === 5) {
+        rect('#b16c54', 0, 0, 256, 1024)
+        for (let j = 0; j < 256; j++)
+          for (let k = -1; k < 26; k++) {
+            rect(random() > 0.45 ? '#8d382867' : '#fda87467', 10 * k + 5 * (j % 2), j * 4, 9.5, 3.5)
           }
-          c.globalAlpha = 1
+      }
+      for (let y = 0; y < 1024; y += 64) {
+        rect(shade(0, y, 0, y + 52, '#14202069', '#15202800'), 0, y, 256, 52)
+        rect('#f6f2e6b0', 0, y, 256, 2)
+        for (let b = 0; b < 4; b++) {
+          const x = 64 * b,
+            office = i === 4,
+            balcony = !office && b === i % 4
+          const u = x + (office ? 2 : 10),
+            w = office ? 60 : 44,
+            top = y + (office ? 6 : 13),
+            h = office ? 52 : 34
+          const glass = random() > 0.87 ? '#ffe189' : random() > 0.5 ? '#244251' : '#427078'
+          rect('#182223ad', u - 2, top - 2, w + 4, h + 5)
+          rect(shade(0, top, 0, top + h, '#141e26', glass), u, top, w, h)
+          rect('#e6e5cf54', u + 2, top + 2, random() * w * 0.6, h - 3)
+          rect('#2c3034', u + w * 0.5, top, 1.5, h)
+          if (!office) {
+            for (let j = 0; j < 4; j++) rect('#22252090', u, top + 6 + j * 7, w, 1.5)
+            rect('#e8dabb', u - 3, top - 4, w + 6, 2)
+            if (random() < 0.32) {
+              // Split AC cabinet with fan, hose and bracket.
+              rect('#4441349e', x + 42, y + 46, 21, 15)
+              rect('#e4e6d7', x + 42, y + 45, 20, 12)
+              dot('#424847', x + 49, y + 51, 5)
+              dot('#879298', x + 49, y + 51, 2)
+              rect('#697177', x + 63, y + 34, 1, 19)
+            }
+          }
+          if (balcony) {
+            rect('#352e27', x, y + 6, 63, 53)
+            rect('#527677', x + 8, y + 11, 40, 40)
+            for (let k = 0; k < 9; k++) rect('#c2c1ba', x + k * 7, y + 33, 1, 21)
+            rect('#e5dcc4', x, y + 32, 63, 2)
+            rect('#ece2d3', x, y + 53, 63, 5)
+            if (random() < 0.7)
+              for (let j = 0; j < 3; j++) rect(paint(), x + 6 + 16 * j, y + 31, 13, 10 + random() * 11)
+          }
         }
-        if (i === 4 || (i === 1 && y % 6 < 1)) rect('#102033', 0, y, 256, 5)
+        for (let j = 0; j < 18; j++) rect('#352c200f', random() * 256, y, 1 + random() * 4, random() * 62)
+        rect('#42352c59', 0, y + 61, 256, 3)
       }
-      for (let x = 2; x < 256; x += 64) {
-        rect('#0c1625', x, 0, 5, 1024)
-        rect('#3d4e6b', x, 0, 1, 1024)
-      }
-      rect(shade(0, 510, 0, 1024, '#10102200', '#020513b0'), 0, 510, 256, 514)
+      rect(shade(0, 760, 0, 1024, '#272d3000', '#1521256a'), 0, 760, 256, 264)
     })
-    cell(i * 128, 1536, 128, 512, () => {
-      rect('#0a0c26', 0, 0, 128, 512)
-      rect(accent, 5, 5, 118, 502)
-      if (i % 3 !== 2) rect('#10132c', 8, 8, 112, 496)
-      c.shadowColor = accent
-      c.shadowBlur = 15
-      Array.from(titles[i]).forEach((letter, j) =>
-        text(letter, 64, 92 + j * 103, 90, i % 3 === 2 ? '#10132c' : accent, 108),
-      )
-      c.shadowBlur = 0
-      text(latin[i], 64, 472, 20, '#f6f9ff', 100)
+    cell((i % 4) * 512, 1024 + Math.floor(i / 4) * 128, 512, 128, () => {
+      const [accent, name, description] = shops[i]
+      rect(accent, 0, 0, 512, 128)
+      rect('#fff2c2', 8, 6, 496, 3)
+      rect('#fff2c2', 8, 119, 496, 3)
+      const label = i === 7 ? city.bn + ' চা ঘর' : name
+      text(label, 256, 52, 60, i === 3 ? '#4a2310' : '#fff9d6', 466)
+      text(i === 7 ? localProduct : description, 256, 99, 24, i === 3 ? '#571703' : '#fff', 446)
     })
     if (i < 4)
-      cell(i * 512, 1024, 512, 256, () => {
-        rect('#0b1022', 0, 0, 512, 256)
-        rect(shade(0, 79, 0, 256, accent, '#273252', '#0f1328', accent), 0, 77, 512, 180)
-        for (let row = 0; row < 3; row++) {
-          for (let k = 0; k < 43; k++)
-            rect(
-              [accent, '#0a1222', '#facd8d', '#6e91bd'][Math.floor(random() * 4)],
-              k * 12,
-              137 + row * 28,
-              10,
-              17 * random() + 5,
-            )
-          rect('#05091a', 0, 156 + row * 28, 512, 4)
+      cell((i % 2) * 512, 1536 + Math.floor(i / 2) * 256, 512, 256, () => {
+        rect(shade(0, 0, 0, 256, '#120f0a', '#625248', '#191a21'), 0, 0, 512, 256)
+        for (let y = 45; y < 208; y += 39) {
+          for (let x = 0; x < 512; x += 14) {
+            const h = 12 + random() * 23
+            if (i === 2) dot(paint(), x, y + 21, 6 + random() * 3)
+            else rect(paint(), x, y + 34 - h, 12, h)
+          }
+          rect('#292322', 0, y + 34, 512, 6)
+          rect('#c1a36d', 0, y + 34, 512, 1)
         }
-        for (let k = 0; k < 8; k++) {
-          rect('#0c1326', 64 * k, 66, 6, 192)
-          rect('#ffffff20', 64 * k + 9, 68, random() * 26, 160)
-          rect('#ffeee4', 64 * k + 8, 88, 54, 3)
+        rect('#151a21', 190, 28, 126, 229)
+        rect('#514139', 201, 42, 100, 187)
+        rect('#261e1b', 230, 47, 63, 183)
+        for (let x = 0; x < 512; x += 160) {
+          rect('#fff4d0', x + 19, 15, 119, 5)
+          rect('#161e23', x, 0, 9, 256)
+          rect('#fef6c62f', x + 16, 34, 34, 222)
         }
-        rect('#0a1422', 215, 88, 90, 164)
-        rect('#52758a', 220, 94, 80, 150)
-        rect('#20273d', 257, 92, 5, 152)
-        rect('#fff', 224, 161, 72, 2)
-        c.shadowColor = accent
-        c.shadowBlur = 12
-        text(titles[i], 130, 39, 54, accent, 219)
-        text(latin[i], 376, 40, 35, '#fff', 192)
-        rect(accent, 0, 4, 512, 3)
-        rect(accent, 0, 68, 512, 5)
+        if (i === 3)
+          for (let j = 0; j < 40; j++) {
+            rect('#617379', 0, j * 6, 190, 6)
+            rect('#3c474b', 0, j * 6, 190, 2)
+          }
+        rect('#252325', 0, 240, 512, 16)
       })
     if (i < 4)
       cell(i * 512, 1280, 512, 256, () => {
-        rect(shade(0, 256, 500, 0, '#040b29', accent, '#101152'), 0, 0, 512, 256)
-        c.shadowBlur = 20
-        c.shadowColor = accent
+        const bg = ['#006a4e', '#c9351c', '#103a75', '#f1b539'][i]
+        rect(bg, 0, 0, 512, 256)
         if (i === 0) {
-          dot('#ffdc90', 388, 123, 105)
-          for (let j = 0; j < 10; j++) rect('#251338', 276, 115 + j * 12, 224, j + 1)
-          c.fillStyle = '#11132d'
-          c.beginPath()
-          c.moveTo(0, 222)
-          c.lineTo(160, 168)
-          c.lineTo(212, 188)
-          c.lineTo(328, 102)
-          c.lineTo(353, 103)
-          c.lineTo(512, 194)
-          c.lineTo(512, 256)
-          c.lineTo(0, 256)
-          c.fill()
+          dot('#ef493a', 398, 105, 82)
+          for (let j = 0; j < 10; j++) rect('#053d38', 282 + 25 * j, 194 - random() * 80, 26, 140)
+          rect('#48827a', 0, 214, 512, 42)
+          for (let j = 0; j < 120; j++)
+            rect('#fef7d34f', random() * 512, 214 + random() * 42, random() * 46, 2)
         } else if (i === 1) {
-          c.lineWidth = 6
-          c.strokeStyle = '#c4ffff'
-          for (let j = 0; j < 16; j++) {
-            c.beginPath()
-            c.ellipse(390, 130, 98, 48, (j * Math.PI) / 16, 0, Math.PI * 2)
-            c.stroke()
-          }
+          dot('#f4b029', 398, 130, 105)
+          dot('#fdf7c2', 398, 130, 87)
+          dot('#753412', 398, 130, 67)
+          dot('#b65422', 398, 130, 61)
+          rect('#fff7d4', 476, 118, 25, 24)
         } else if (i === 2) {
-          for (let j = 0; j < 7; j++) dot(j % 2 ? '#e4540f' : '#ffe54b', 403 + j * 5, 125, 150 - j * 17)
+          for (let k = 0; k < 3; k++) {
+            const x = 333 + 49 * k,
+              h = 90 + 34 * k
+            rect('#b1ebf2', x, 200 - h, 42, h)
+            for (let j = 1; j < h / 13; j++) rect('#113055', x + 5, 197 - 13 * j, 32, 9)
+          }
         } else {
-          c.translate(358, 120)
-          c.rotate(0.24)
-          for (let j = 0; j < 4; j++) rect('#ff2aa0', -78 + j * 43, -128, 27, 252)
-          c.rotate(-0.24)
-          c.translate(-358, -120)
+          for (let j = 0; j < 12; j++)
+            dot(j % 3 ? '#267536' : '#66a836', 400 + 59 * Math.cos(j), 128 + 61 * Math.sin(j), 50)
+          dot('#fff2a4', 400, 128, 46)
         }
-        text(['日 の 出', '量子研究所', 'ターボ', '星 雲'][i], 147, 80, 57, '#fff', 254)
-        text(['SUNRISE', 'MIRAI LABS', 'TURBO 98', 'NEBULA'][i], 147, 149, 48, '#fff', 250)
-        text('S H U T O    •    2 0 8 9', 147, 205, 16, '#e9f9ff')
-        c.shadowBlur = 0
-        for (let y = 0; y < 256; y += 4) rect('#08042740', 0, y, 512, 1.5)
+        const ink = i === 3 ? '#31211c' : '#fff9d7'
+        text([city.bn, 'চায়ের দেশ', 'স্বপ্ন নিবাস', localProduct][i], 154, 101, 79, ink, 276)
+        text(
+          [city.name.toUpperCase(), 'বাংলার স্বাদ', 'আপনার নতুন ঠিকানা', 'সেরা মানের পণ্য'][i],
+          154,
+          168,
+          34,
+          ink,
+          275,
+        )
       })
   }
   for (let i = 0; i < 3; i++)
     cell(1024 + 256 * i, 1536, 256, 256, () => {
       const palette = [
-        ['#a63665', '#e56086', '#ffaacd', '#ffdfdd'],
-        ['#123432', '#15604c', '#3b9961', '#96d275'],
-        ['#162d37', '#125353', '#1a8679', '#54c6a4'],
+        ['#31401e', '#478738', '#bc4a1f', '#ff6437'],
+        ['#19352c', '#357135', '#599439', '#a1c647'],
+        ['#0f2921', '#295630', '#397337', '#72a640'],
       ][i]
       function grow(x, y, len, a, n) {
         const u = Math.max(14, Math.min(241, x + len * Math.sin(a))),
@@ -223,9 +250,11 @@ export function cityAtlas(random) {
     }
   })
   cell(1024, 1792, 256, 256, () => {
-    rect(shade(0, 0, 0, 256, '#f1feff', '#4babcc', '#25c3d8', '#fbffff'), 0, 0, 256, 256)
-    for (let i = 0; i < 620; i++)
-      rect('#ecffff28', random() * 256, random() * 256 - 42, 1 + random() * 4, 10 + random() * 90)
+    rect('#006a4e', 0, 0, 256, 256)
+    c.fillStyle = '#f42a41'
+    c.beginPath()
+    c.ellipse(116, 128, 51, 85, 0, 0, 2 * Math.PI)
+    c.fill()
   })
   cell(1280, 1792, 256, 256, () => {
     const cloud = c.createRadialGradient(128, 128, 0, 128, 128, 128)
@@ -247,7 +276,7 @@ export function cityAtlas(random) {
   })
   rect('#ffffff', 1792, 1792, 256, 256)
   cell(1792, 1792, 96, 256, () => {
-    rect(shade(0, 0, 96, 0, '#61b8b6', '#146b8c', '#22577b', '#136a84', '#86ddcb'), 0, 0, 96, 256)
+    rect(shade(0, 0, 96, 0, '#788249', '#5a7549', '#416861', '#4b775b', '#93ad70'), 0, 0, 96, 256)
     for (let i = 0; i < 750; i++)
       rect('#d4ffff3a', random() * 96, random() * 256, random() * 9, 0.2 + random())
   })
