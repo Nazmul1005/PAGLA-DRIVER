@@ -29,13 +29,14 @@ const {
 })
 let css = read('src/ui/game.css')
 for (const [name, font, weight, style] of [
+  ['Bangla', 'noto-sans-bengali', 700, 'normal'],
   ['Display', 'orbitron', 900, 'normal'],
   ['Cond', 'barlow-condensed', 800, 'italic'],
   ['Body', 'barlow', 600, 'normal'],
   ['Body', 'barlow', 800, 'normal'],
 ]) {
   const url =
-    'node_modules/@fontsource/' + font + '/files/' + font + '-latin-' + weight + '-' + style + '.woff2'
+    'node_modules/@fontsource/' + font + '/files/' + font + (name==='Bangla'?'-bengali-':'-latin-') + weight + '-' + style + '.woff2'
   css +=
     '@font-face{font-family:' +
     name +
@@ -47,7 +48,7 @@ for (const [name, font, weight, style] of [
     readFileSync(url).toString('base64') +
     ')}'
 }
-const licenses = ['three', '@fontsource/barlow', '@fontsource/barlow-condensed', '@fontsource/orbitron']
+const licenses = ['three','@fontsource/noto-sans-bengali', '@fontsource/barlow', '@fontsource/barlow-condensed', '@fontsource/orbitron']
   .map((n) => read('node_modules/' + n + '/LICENSE'))
   .join('\n')
 const html =

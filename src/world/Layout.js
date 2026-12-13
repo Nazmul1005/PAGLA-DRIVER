@@ -1,12 +1,8 @@
-export const districts = [
-  'Neon Downtown',
-  'Industrial Sector',
-  'Eden Forest',
-  'Coastal Highway',
-  'Technology District',
-]
+import {city, avenue} from './Bangladesh.js'
+export {districts} from './Bangladesh.js'
 export function district(x, z) {
-  return z > 800 ? 3 : x > 640 ? 1 : x < -640 ? 2 : z < -640 ? 4 : 0
+  const fringe = city.density < .5 ? 480 : 640
+  return z > (city.id==='barishal'?640:800) ? 3 : x > (city.id==='chattogram'?480:800) ? 1 : x < -fringe ? 2 : z < -fringe ? 4 : 0
 }
 export const grid = (v) => Math.round(v / 160) * 160
 export const gap = (v) => Math.abs(v - grid(v))
@@ -18,12 +14,15 @@ export function height(x, z) {
     gap(x) > 16 && gap(z) > 16 ? Infinity : Math.min(Math.abs(Math.abs(x) - 640), Math.abs(Math.abs(z) - 640))
   const f = clamp((d - 16) / 112, 0, 1)
   if (x < -16 && x > -144 && z > 176 && z < 304) return -5 * clamp((-16 - x) / 45, 0, 1)
-  return 8 * (1 - f * f * (3 - 2 * f))
+  const rise = city.id==='chattogram' ? 12 : 3 + 5 * city.density
+  return rise * (1 - f * f * (3 - 2 * f))
 }
 export const tunnel = (x, z) => Math.abs(x) < 12 && z > 980 && z < 1100
 export const parking = (x, z) => x < -60 && x > -144 && z > 176 && z < 304
 export function surface(x, z) {
-  return Math.min(gap(x), gap(z)) < 11 || parking(x, z) ? 1 : district(x, z) === 2 ? 0.55 : 0.77
+  if(parking(x,z) || (gap(x)<=16 && gap(z)<=16)) return 1
+  const vertical=gap(x)<gap(z), lane=vertical?x:z
+  return gap(lane)<(avenue(grid(lane)) || z>1100 ? 11 : 6) ? 1 : district(x, z) === 2 ? 0.55 : 0.77
 }
 export class Obstacles {
   bins = new Map()

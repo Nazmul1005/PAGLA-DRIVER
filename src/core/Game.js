@@ -1,7 +1,8 @@
 import { Physics, step } from '../vehicles/Physics.js'
 import { tune, cars } from '../vehicles/Cars.js'
 import { grid, gap, clamp } from '../world/Layout.js'
-import { load, profile, save, landmarks } from '../gameplay/Save.js'
+import {city,selectCity} from '../world/Bangladesh.js'
+import { load, profile, save, landmarks, travel, refreshLandmarks } from '../gameplay/Save.js'
 import { events, Race } from '../gameplay/Race.js'
 import { Sound } from '../audio/Audio.js'
 import { Rig, cameraNames } from './Camera.js'
@@ -21,6 +22,8 @@ export class Game {
   timer = 0
   constructor() {
     Object.assign(this, load())
+    this.city=selectCity(this.player.division)
+    refreshLandmarks()
     this.s.reset(...this.player.place)
     this.refresh()
     this.input = new Input(this)
@@ -71,11 +74,13 @@ export class Game {
     this.show(this.stack.pop() || 'drive', true)
   }
   action(k, code) {
+    if(this.mode==='loading') return
     if (k === 'pause' || code === 'Escape') {
       if (this.mode === 'drive') this.show('pause')
       else if (this.mode !== 'home') this.back()
       return
     }
+    if(this.mode==='divisions' && (code==='ArrowLeft'||code==='ArrowRight')){this.ui.move(code==='ArrowLeft'?-1:1);return}
     if (this.mode === 'tour') {
       if (k === 'tour' || code === 'Enter') this.back()
       return
@@ -116,7 +121,7 @@ export class Game {
       }
       if (this.mode !== 'home') return
     }
-    if (['tour', 'map', 'guide', 'garage'].includes(k)) this.do(k)
+    if (['tour', 'map', 'guide', 'garage','divisions'].includes(k)) this.do(k)
   }
   remap(code) {
     if (code === 'Escape') {
@@ -150,6 +155,7 @@ export class Game {
       else s.reset(x, grid(z), x > 1500 ? -Math.PI / 2 : Math.PI / 2)
     }
     this.rig.fresh = true
+    this.ui.note('Car recovered and repaired')
   }
   get near() {
     return events.findIndex((e, i) => i <= this.player.wins.length + 1 && this.distance(e.points[0]) < 26)
@@ -163,6 +169,26 @@ export class Game {
       c = cars[i]
     this.sound.beep(470)
     switch (command) {
+      case 'divisions':
+        if(this.race) return this.ui.note('Finish or leave the race to travel')
+        this.show(command)
+        break
+      case 'travel': {
+        if(this.race || this.mode!=='divisions') return
+        if(n===city.id) return this.do('drive')
+        this.show('loading')
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          travel(p,n)
+          this.city=selectCity(p.division)
+          refreshLandmarks()
+          this.loadWorld()
+          this.waypoint=null
+          this.s.reset(...p.place)
+          this.do('drive')
+          this.ui.note(city.name+' · '+city.road+' · Keep left')
+        }))
+        break
+      }
       case 'back':
         this.back()
         break

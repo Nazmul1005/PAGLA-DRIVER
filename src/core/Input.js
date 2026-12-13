@@ -8,6 +8,7 @@ export const defaults = {
   tour: 'KeyJ',
   interact: 'KeyE',
   map: 'KeyM',
+  divisions:'KeyB',
   garage: 'KeyG',
   recover: 'KeyR',
   pause: 'Escape',
@@ -25,7 +26,8 @@ export const labels = {
   interact: 'Interact',
   map: 'World map',
   garage: 'Garage',
-  recover: 'Recover',
+  recover: 'Recover & repair',
+  divisions:'Change division',
   pause: 'Pause',
   guide: 'Controls',
 }

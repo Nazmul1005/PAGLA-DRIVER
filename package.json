@@ -18,6 +18,7 @@
   "devDependencies": {
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/noto-sans-bengali": "^5.3.1",
     "@fontsource/orbitron": "^5.3.1",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.0",

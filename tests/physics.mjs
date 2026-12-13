@@ -9,11 +9,12 @@ for (const spec of cars) {
     for (let i = 0; i < t * 120; i++)
       p.tick({ gas: Math.max(0, gas), stop: Math.max(-gas, 0), turn, hand }, walls)
   }
+  const initialX = p.x
   run(3)
   console.log(spec.name, p.speed * 3.6)
   assert(p.speed > 18 && p.z < 55)
   run(1, 1, 1)
-  assert(p.yaw > 0.15 && p.x > 5)
+  assert(p.yaw > 0.15 && p.x > initialX+1)
   run(1, 1, 1, true)
   assert(p.slip > 0.2)
   run(5, -1)

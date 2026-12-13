@@ -13,7 +13,7 @@ import { createCar } from './vehicles/Models.js'
 const params = new URLSearchParams(location.search),
   boot = document.getElementById('boot')
 const parked = {
-  x: 4,
+  x: -4,
   z: 80,
   speed: 0,
   steer: 0,
@@ -26,14 +26,35 @@ const parked = {
   pitch: 0,
 }
 async function init() {
+  await Promise.all(['700 24px Bangla','800 24px Body'].map(font=>document.fonts.load(font)))
   const g = new Game(),
-    world = (g.world = new Obstacles()),
     scene = (g.scene = new T.Scene()),
     camera = (g.camera = new T.PerspectiveCamera(60, 1, 0.039, 1060))
-  const city = new City(scene, world.add),
-    roads = (g.roads = new Roads(scene, world.add)),
-    life = (g.life = new Life(scene, world.add)),
-    sky = (g.sky = new Sky(scene, () => g.sound.thunder()))
+  let world,city,roads,life,region
+  g.loadWorld=()=>{
+    if(region){
+      scene.remove(region)
+      const assets=new Set([roads.mirror,roads.dry,roads.wet,roads.water])
+      region.traverse(obj=>{
+        if(obj.isInstancedMesh) assets.add(obj)
+        if(obj.geometry) assets.add(obj.geometry)
+        if(obj.material) assets.add(obj.material)
+      })
+      for(const asset of assets){
+        if(asset?.map) assets.add(asset.map)
+        if(asset?.bumpMap) assets.add(asset.bumpMap)
+        asset?.dispose?.()
+      }
+    }
+    region=new T.Group()
+    scene.add(region)
+    world=g.world=new Obstacles()
+    city=new City(region,world.add)
+    roads=g.roads=new Roads(region,world.add)
+    life=g.life=new Life(region,world.add)
+  }
+  g.loadWorld()
+  const sky = (g.sky = new Sky(scene, () => g.sound.thunder()))
   const fx = (g.fx = new Effects(scene)),
     markers = new Markers(scene),
     garage = new Map()
@@ -115,7 +136,7 @@ async function init() {
     g.time += motion
     if (tour || drive) g.clock += dt
     g.weather = opt.weather === -1 ? [0, 1, 2, 3, 4, 5][Math.floor(g.clock / 82) % 6] : opt.weather
-    g.hour = opt.hour === -1 ? (21 + g.clock / 38) % 24 : opt.hour
+    g.hour = opt.hour === -1 ? (15.5 + g.clock / 38) % 24 : opt.hour
     const actor = home ? parked : s,
       index = mode === 'garage' ? g.preview : player.index,
       q = safe ? 0 : opt.quality

@@ -100,7 +100,7 @@ export class Sky {
   night = 1
   rain = 0
   flash = 0
-  wet = 0.68
+  wet = 0.05
   cover = 0.15
   strike = 0
   sound = 0

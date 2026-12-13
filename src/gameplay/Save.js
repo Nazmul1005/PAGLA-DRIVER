@@ -1,3 +1,4 @@
+import {city,divisions} from '../world/Bangladesh.js'
 import { defaults } from '../core/Input.js'
 import { cars } from '../vehicles/Cars.js'
 const slot = 'shuto-eden.1'
@@ -25,7 +26,9 @@ export const profile = () => ({
   wins: [],
   best: {},
   found: [],
-  place: [4, 80, 0],
+  place: [-4,80,0],
+  division:city.id,
+  visits:{},
 })
 export function load() {
   let data
@@ -66,6 +69,9 @@ export function load() {
     cars.some((_, i) => ![0, 1, 2, 3].includes(player.level[i]) || !/^#[0-9a-f]{6}$/i.test(player.colors[i]))
   )
     return reset()
+  if(!divisions.some(c=>c.id===player.division)) player.division='dhaka'
+  if(!data?.player?.division) player.place=[-4,80,0]
+  if(!player.visits || typeof player.visits!=='object' || Array.isArray(player.visits)) player.visits={}
   return { player, opt }
 }
 export function save(g) {
@@ -78,11 +84,18 @@ export function save(g) {
     return false
   }
 }
-export const landmarks = [
-  [-880, 122, 'Glass Falls'],
-  [-118, 240, 'The Underpass'],
-  [320, 1520, 'Bluewater Pier'],
-  [392, 320, 'Mirror Lake'],
-  [1220, -320, 'Freight Junction'],
-  [-320, -1120, 'Research Plaza'],
-]
+export function travel(player, destination) {
+  if (!divisions.some(c=>c.id===destination) || player.division===destination) return
+  player.visits[player.division]={place:player.place,found:player.found}
+  const state=player.visits[destination]
+  player.division=destination
+  player.place=Array.isArray(state?.place) && state.place.length===3 && state.place.every(Number.isFinite) ? state.place : [-4,80,0]
+  player.found=Array.isArray(state?.found) ? state.found : []
+}
+export const landmarks=[]
+export function refreshLandmarks(){
+  landmarks.splice(0,landmarks.length,
+    [-960,120,city.districts[2]],[-118,240,'Underground parking'],[city.bridge,1370,city.river+' crossing'],
+    [392,320,'Lakeside walk'],[1220,-320,city.districts[1]],[-320,-1120,city.districts[4]],[-4,-66,city.landmark])
+}
+refreshLandmarks()

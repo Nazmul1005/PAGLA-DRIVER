@@ -1,10 +1,11 @@
+import {city} from '../world/Bangladesh.js'
 import { clamp } from '../world/Layout.js'
 
 // Keep start lines and finish lines on the same straight for lap events.
 // Intermediate points are also gates, including each turn at an intersection.
 export const events = [
   {
-    name: 'Neon Sprint',
+    get name(){return city.name+' Sprint'},
     type: 'Street race',
     reward: 1500,
     laps: 1,
@@ -19,7 +20,7 @@ export const events = [
     ],
   },
   {
-    name: 'Skyline Loop',
+    get name(){return 'Ring Road Loop'},
     type: 'Highway race',
     reward: 2200,
     laps: 2,
@@ -38,7 +39,7 @@ export const events = [
     ],
   },
   {
-    name: 'Tidal Rush',
+    get name(){return city.river+' Rush'},
     type: 'Time trial',
     reward: 2800,
     laps: 1,
@@ -54,7 +55,7 @@ export const events = [
     ],
   },
   {
-    name: 'Foundry Slide',
+    get name(){return city.districts[1]+' Slide'},
     type: 'Drift challenge',
     reward: 3500,
     laps: 1,
@@ -74,7 +75,7 @@ export const events = [
     ],
   },
   {
-    name: 'Canopy Run',
+    get name(){return city.districts[2]+' Run'},
     type: 'Checkpoint race',
     reward: 4500,
     laps: 1,
@@ -93,7 +94,7 @@ export const events = [
     ],
   },
   {
-    name: 'Eden Grand Tour',
+    get name(){return city.name+' Grand Tour'},
     type: 'Long distance',
     reward: 6000,
     laps: 1,
