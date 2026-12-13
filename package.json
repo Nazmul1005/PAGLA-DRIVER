@@ -1,0 +1,26 @@
+{
+  "name": "shuto-eden",
+  "version": "1.0.0",
+  "description": "SHUTO EDEN, an original standalone browser racing game",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "build": "node scripts/build.mjs",
+    "test:browser": "npm run build && node scripts/check.mjs suite"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/orbitron": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2"
+  }
+}

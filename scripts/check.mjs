@@ -1,0 +1,62 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
+const gpu=process.argv.includes('gpu'),hardware=gpu||process.argv.includes('metal')
+const b=await chromium.launch({executablePath:hardware?chromium.executablePath():undefined,args:hardware?['--enable-unsafe-webgpu',...(process.platform==='darwin'?['--use-angle=metal']:[])]:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+try{
+ const page=await b.newPage({viewport:{width:1280,height:720},offline:true})
+ const errors=new Set()
+ function report(message){const s=message.slice(0,350);if(errors.size<5&&!errors.has(s))console.error(s);errors.add(s)}
+ page.on('pageerror',e=>report(e.stack||e.message))
+ page.on('console',m=>{if(m.type()==='error'||/INVALID_|post-processing unavailable|validation error|invalid pipeline/i.test(m.text()))report(m.text())})
+ const ready=()=>page.waitForFunction(()=>window.eden?.frames>=2,null,{timeout:60000})
+ const render=async(n=3)=>page.waitForFunction(f=>eden.frames>=f,await page.evaluate(()=>eden.frames)+n)
+ const snap=async name=>page.screenshot({path:'artifacts/'+name+'.jpg',quality:91})
+ const key=k=>page.keyboard.press(k), click=act=>page.locator('[data-act="'+act+'"]').first().click()
+ const mode=async m=>assert.equal(await page.evaluate(()=>eden.mode),m)
+ await page.goto(pathToFileURL('dist/SHUTO-EDEN.html').href+'?debug=1'+(gpu?'':'&gl=1'))
+ await ready()
+ const backend=await page.evaluate(()=>eden.backend)
+ console.log(backend,'menu');assert.equal(backend,gpu?'WebGPU':'WebGL2')
+ await snap('menu')
+ await page.keyboard.down('w');await page.waitForTimeout(1200);await page.keyboard.up('w');await render()
+ await mode('drive');assert(await page.evaluate(()=>eden.s.speed>0&&document.getElementById('radar').clientWidth>100))
+ console.log('Driving',await page.evaluate(()=>[eden.s.speed,eden.s.z,eden.frames,eden.draws,eden.sound.ctx?.state]));await snap('drive')
+ if(process.argv.includes('suite')){
+  for(let i=1;i<=5;i++){
+   await key('c');await render();assert.equal(await page.evaluate(()=>eden.opt.cam),i%5)
+   if(i===2)await snap('cockpit')
+  }
+  await key('j');await mode('tour');await render();await snap('tour');await key('j');await mode('drive')
+  await key('m');await mode('map');await page.locator('#world').click({position:{x:80,y:150}});assert(await page.evaluate(()=>!!eden.waypoint));await snap('map');await key('Escape')
+  await key('g');await mode('garage');await page.locator('.swatch').nth(1).click();await click('upgrade');await snap('garage')
+  for(let i=1;i<=5;i++){await page.locator('[data-act=preview]').last().click();await render();assert.equal(await page.evaluate(()=>eden.preview),i%5)}
+  await key('g');await mode('drive');await key('h');await mode('guide');await page.locator('[data-val=camera]').click();await key('v');await key('Escape');await key('v');assert.equal(await page.evaluate(()=>eden.opt.cam),1)
+  await key('Escape');await mode('pause');await click('settings');await mode('settings');await snap('settings')
+  const set=(id,val)=>page.locator('select[name='+id+']').selectOption(String(val))
+  await set('quality',0);await set('resolution',720);await page.locator('[name=shadows]').uncheck();await page.locator('[name=reflections]').uncheck();await render()
+  await page.locator('[name=shadows]').check();await page.locator('[name=reflections]').check();await set('quality',2);await render()
+  for(const w of [1,2,3,4,5,0]) {await set('weather',w);await render();assert.equal(await page.evaluate(()=>eden.weather),w)}
+  await set('weather',3);await set('hour',6);await key('Escape');await key('Escape');await mode('drive');await render(15);await snap('cinematic')
+  console.log('Cameras, tour, map, garage, bindings, graphics and weather checked')
+  await page.evaluate(()=>{
+   const pad={axes:[.55],buttons:Array.from({length:17},(_,i)=>({value:i===7?.6:0,pressed:i===3}))}
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[pad],configurable:true});eden.input.poll()
+   if(eden.opt.cam!==2||eden.input.turn!==.55||eden.input.gas!==.6)throw Error('Gamepad integration failed')
+   delete navigator.getGamepads
+  })
+  await key('Escape');await click('settings');await set('quality',1);await set('weather',0);await set('hour',21);await set('cam',0);await key('Escape');await click('events');await snap('events');await click('race');await mode('drive')
+  await render();await snap('race');await page.waitForFunction(()=>eden.race?.time>0);await render()
+  // Exercise the results and save path. tests/race.mjs separately drives all courses at 120 Hz.
+  await page.evaluate(()=>{for(let i=0;i<5&&eden.mode==='drive';i++){eden.s.reset(...eden.race.point);eden.tick()}})
+  await mode('results');await snap('results');assert(await page.evaluate(()=>eden.race.won&&eden.player.credits===2450))
+  await click('race');await key('Escape');await click('free');await key('r');await mode('drive')
+  await page.reload();await ready();await mode('home');await snap('continued')
+  assert(await page.evaluate(()=>eden.player.colors[0]==='#29c8fa'&&eden.player.wins[0]===0&&eden.player.level[0]===1&&eden.opt.keys.camera==='KeyV'))
+  await click('drive');await render();await key('e');await mode('drive');assert(await page.evaluate(()=>eden.race?.index===0))
+  console.log('Gamepad mock, race, results, retry and reload checked')
+  if(gpu){await page.evaluate(()=>eden.renderer.onDeviceLost());await page.waitForFunction(()=>eden.backend==='WebGL2');await render();await mode('pause');await key('Escape');await render();await snap('fallback');console.log('Switched to WebGL2 after simulated device loss')}
+ }
+ assert.equal(errors.size,0,'Browser errors')
+ console.log('Browser checks passed')
+}finally{await b.close()}

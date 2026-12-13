@@ -1,0 +1,72 @@
+import * as T from 'three'
+import {City} from './world/City.js'
+import {Roads} from './world/Roads.js'
+import {Life} from './world/Life.js'
+import {Sky} from './world/Sky.js'
+import {Effects} from './core/Effects.js'
+import {startRenderer,shadow} from './core/Renderer.js'
+import {pose} from './core/Camera.js'
+import {Game} from './core/Game.js'
+import {Markers} from './gameplay/Markers.js'
+import {Obstacles,parking,tunnel,clamp} from './world/Layout.js'
+import {createCar} from './vehicles/Models.js'
+const params=new URLSearchParams(location.search),boot=document.getElementById('boot')
+const parked={x:4,z:80,speed:0,steer:0,throttle:0,brake:0,yaw:0,rpm:850,heave:0,roll:0,pitch:0}
+async function init(){
+ const g=new Game(),world=g.world=new Obstacles(),scene=g.scene=new T.Scene(),camera=g.camera=new T.PerspectiveCamera(60,1,.039,1060)
+ const city=new City(scene,world.add),roads=new Roads(scene,world.add),life=g.life=new Life(scene),sky=g.sky=new Sky(scene,()=>g.sound.thunder())
+ const fx=new Effects(scene),markers=new Markers(scene),garage=new Map()
+ if(params.has('debug'))window.eden=g
+ let renderer,adaptive=1,sample=0,secs=0,prev=performance.now(),changing=false,safe=false
+ function resize(){
+  const {resolution,scale,quality,shadows}=g.opt
+  const ratio=(resolution?resolution/innerHeight:Math.min(1.5,devicePixelRatio))*scale*adaptive*(quality===0?.77:1)
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+  renderer.setSize(Math.max(1,Math.round(innerWidth*ratio)),Math.max(1,Math.round(innerHeight*ratio)),false)
+  renderer.shadowMap.enabled=shadows&&!safe;renderer.shadowMap.type=T.PCFShadowMap
+ }
+ g.resize=()=>{adaptive=1;resize()};window.addEventListener('resize',g.resize)
+ async function bind(gl){
+  changing=true;renderer=g.renderer=await startRenderer(gl);g.backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2'
+  fx.post=null;renderer.onDeviceLost=()=>fallback(new Error('Device unavailable'));resize();changing=false
+ }
+ async function fallback(e){
+  if(changing)return
+  if(safe){changing=true;return fail(e)}
+  safe=true;changing=true;g.ui.note('Switching to compatibility graphics');if(g.mode==='drive')g.show('pause')
+  try{await bind(true)}catch(err){fail(err)}
+ }
+ await bind(params.has('gl'));g.start()
+ function frame(now){
+  requestAnimationFrame(frame);if(changing||document.hidden)return
+  const elapsed=(now-prev)*.001,dt=clamp(elapsed,0,.125);prev=now
+  const {mode,opt,s,player,rig}=g,home=mode==='home'||mode==='garage'||(g.stack.includes('home')&&mode!=='tour'),drive=mode==='drive',tour=mode==='tour'
+  const motion=home||tour||drive?dt:0
+  g.time+=motion;if(tour||drive)g.clock+=dt
+  g.weather=opt.weather===-1?[0,1,2,3,4,5][Math.floor(g.clock/82)%6]:opt.weather
+  g.hour=opt.hour===-1?(21+g.clock/38)%24:opt.hour
+  const actor=home?parked:s,index=mode==='garage'?g.preview:player.index,q=safe?0:opt.quality
+  if(!garage.has(index)){
+   const car=createCar(index,player.colors[index]);car.root.add(shadow());scene.add(car.root);garage.set(index,car)
+  }
+  const car=garage.get(index);for(const o of garage.values())o.root.visible=o===car&&!tour
+  car.setPaint(player.colors[index]);pose(car.root,actor);car.update(actor,motion,!home&&opt.cam===2)
+  rig.update(camera,world,actor,car,home&&mode!=='garage'?'home':mode,opt,dt,g.time)
+  const {x,z}=tour?camera.position:actor
+  sky.update(home&&opt.weather===-1?0:dt,g.time,actor,camera,g.weather,g.hour,q)
+  fx.lights(actor,sky,g.hour);city.update(x,z,g.time,sky.night,q)
+  roads.update(x,z,g.time,sky.wet,opt.reflections&&!safe&&(adaptive>.64||home)&&!tour)
+  life.update(x,z,g.time,sky.night,q,!g.race);markers.update(g.race,motion,!home&&!tour)
+  g.sound.update(s,opt.volume,opt.cam===2,sky.rain,life.train,parking(x,z)||tunnel(x,z),drive)
+  try{fx.render(renderer,camera,q,home,s.speed)}catch(e){fallback(e);return}
+  g.frames++;g.draws=renderer.info.render.drawCalls;g.ui.update();boot.hidden=true
+  if(++sample>60){
+   const next=drive||tour?clamp(adaptive+(secs>1.54?-.12:secs<1.08?.04:0),.56,1):1
+   g.fps=Math.round(60/Math.max(.01,secs));sample=0;secs=0
+   if(next!==adaptive){adaptive=next;resize()}
+  }else secs+=elapsed
+ }
+ requestAnimationFrame(frame)
+}
+function fail(e){console.error(e.stack);boot.hidden=false;boot.textContent='Graphics unavailable. Enable WebGPU or WebGL 2 and reload.'}
+init().catch(fail)

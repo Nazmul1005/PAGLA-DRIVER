@@ -1,0 +1,35 @@
+export const defaults={gas:'KeyW',stop:'KeyS',left:'KeyA',right:'KeyD',hand:'Space',camera:'KeyC',tour:'KeyJ',interact:'KeyE',map:'KeyM',garage:'KeyG',recover:'KeyR',pause:'Escape',guide:'KeyH'}
+const arrows={ArrowUp:'gas',ArrowDown:'stop',ArrowLeft:'left',ArrowRight:'right'}
+export const labels={gas:'Accelerate',stop:'Brake / reverse',left:'Steer left',right:'Steer right',hand:'Handbrake',camera:'Camera',tour:'City tour',interact:'Interact',map:'World map',garage:'Garage',recover:'Recover',pause:'Pause',guide:'Controls'}
+export const keyName=code=>code.replace('Key','').replace('Digit','').replace('Escape','Esc')
+export class Input{
+ keys=new Set();held=[];gas=0;stop=0;turn=0;hand=false
+ constructor(g){
+  this.g=g
+  addEventListener('keydown',e=>{
+   if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
+   g.sound.start()
+   if(g.binding){e.preventDefault();g.remap(e.code);return}
+   if(e.target.matches('input,select')&&e.code!=='Escape')return
+   const key=Object.keys(g.opt.keys).find(k=>g.opt.keys[k]===e.code)||arrows[e.code]
+   if(!key&&e.code!=='Enter')return
+   e.preventDefault();this.keys.add(e.code)
+   g.action(key,e.code)
+  })
+  addEventListener('keyup',e=>this.keys.delete(e.code))
+  addEventListener('blur',()=>{this.keys.clear();g.rig.drag=false;if(g.mode==='drive')g.show('pause')})
+  addEventListener('pointerdown',e=>{g.sound.start();if(e.target.matches('#view canvas'))g.rig.drag=true})
+  addEventListener('pointerup',()=>g.rig.drag=false)
+  addEventListener('pointermove',e=>{if(g.rig.drag)g.rig.look+=e.movementX*.005*g.opt.mouse})
+ }
+ poll(){
+  const g=this.g,k=g.opt.keys,p=navigator.getGamepads?.()[0],axis=p?.axes[0]||0
+  const down=(a,b)=>this.keys.has(k[a])||this.keys.has(b)
+  this.gas=down('gas','ArrowUp')?1:p?.buttons[7]?.value||0
+  this.stop=down('stop','ArrowDown')?1:p?.buttons[6]?.value||0
+  this.turn=Number(down('right','ArrowRight'))-Number(down('left','ArrowLeft'))||(Math.abs(axis)>.13?axis:0)
+  this.hand=this.keys.has(k.hand)||!!p?.buttons[0]?.pressed
+  if(p)for(const [i,a] of pad){const v=p.buttons[i]?.pressed;if(v&&!this.held[i])g.action(a);this.held[i]=v}
+ }
+}
+const pad=[[0,'enter'],[1,'pause'],[2,'interact'],[3,'camera'],[4,'recover'],[5,'tour'],[8,'map'],[9,'pause'],[12,'up'],[13,'down']]
