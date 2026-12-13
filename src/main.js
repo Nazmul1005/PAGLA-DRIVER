@@ -58,7 +58,7 @@ async function init() {
   const fx = (g.fx = new Effects(scene)),
     markers = new Markers(scene),
     garage = new Map()
-  if (params.has('debug')) window.eden = g
+  if (params.has('debug')) window.paglaDriver = g
   let renderer,
     adaptive = 1,
     sample = 0,

@@ -1,18 +1,18 @@
 import { events } from '../gameplay/Race.js'
 import { landmarks } from '../gameplay/Save.js'
-import { district, grid, gap, clamp } from '../world/Layout.js'
+import { district, districts, grid, gap, clamp } from '../world/Layout.js'
 
 const cyan = '#28e5ff',
   pink = '#ff3f95',
   ink = '#050c1c',
   ring = Math.PI * 2
 const blocks = ['#16253c', '#292c3b', '#103036', '#113349', '#1e2747']
-const labels = [
-  ['NEON DOWNTOWN', 0, -245],
-  ['INDUSTRIAL', 1120, -560],
-  ['EDEN FOREST', -1130, -405],
-  ['COASTAL HIGHWAY', 0, 1220],
-  ['TECH DISTRICT', 0, -1380],
+const labelPositions = [
+  [0, -245],
+  [1120, -560],
+  [-1130, -405],
+  [0, 1220],
+  [0, -1380],
 ]
 
 function roads(c, x, z, r, full) {
@@ -207,7 +207,7 @@ export function drawMap(canvas, g, full = false) {
   ]
   c.setTransform(1, 0, 0, 1, mid, mid)
   if (full) {
-    for (const [label, u, v] of labels) text(c, label, ...pos(u, v), 21, '#cee7fa')
+    for (const [u, v] of labelPositions) text(c, districts[district(u, v)], ...pos(u, v), 21, '#cee7fa')
     text(c, 'N', 0, 28 - mid, 18)
     marker(c, 0, 11 - mid, 7, 0, cyan)
   } else {

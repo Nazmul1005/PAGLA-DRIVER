@@ -38,7 +38,7 @@ const ico = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ico
 const $ = (id) => document.getElementById(id),
   ui = $('ui'),
   hud = $('hud')
-const fmt = (n) => n.toLocaleString('en-US'),
+const fmt = (n) => n.toLocaleString('en-BD'),
   pad = (n) => String(n).padStart(2, '0')
 const timer = (t) =>
   pad(Math.floor(t / 60)) + ':' + pad(Math.floor(t) % 60) + '.' + pad(Math.floor(t * 100) % 100)
@@ -73,9 +73,9 @@ const menu = (rows) =>
   '<nav>' +
   rows.map(([cmd, label]) => button(cmd, ico(cmd) + label + '<i>' + ico('arrow') + '</i>')).join('') +
   '</nav>'
-const title = (name, tag = 'Shuto Eden') => '<small>' + tag + '</small><h2>' + name + '</h2>'
-const logo = '<div class="brand"><b>SHUTO</b><b>EDEN</b><div><em></em>BANGLADESH<em></em></div></div>'
-const balance = (p) => '<span class="balance"><strong>CR</strong>' + fmt(p.credits) + '</span>'
+const title = (name, tag = 'PAGLA DRIVER') => '<small>' + tag + '</small><h2>' + name + '</h2>'
+const logo = '<div class="brand" role="heading" aria-level="1"><b>PAGLA</b> <b>DRIVER</b><div>BANGLADESH<span lang="bn">পাগলা ড্রাইভার</span></div></div>'
+const balance = (p) => '<span class="balance"><strong>৳</strong>' + fmt(p.credits) + '</span>'
 const paint = ['#e1edff', '#29c8fa', '#ff2156', '#ec7327', '#ffee53', '#8c46fa', '#23e69c', '#171728']
 const row = (a, b) => '<div class="row"><span>' + a + '</span>' + b + '</div>'
 const stat = (a, b, level) =>
@@ -196,7 +196,7 @@ export class Interface {
     } else {
       let body = ''
       if (m==='loading') body=title('Preparing streets…','Bangladesh')
-      if (m==='divisions') body=title('Choose a division','Bangladesh · Free roam')+divisionCards()+'<p>Select a city to drive. Cars and credits travel with you. Each city remembers your last stop.</p>'
+      if (m==='divisions') body=title('Choose a division','Bangladesh · Free roam')+divisionCards()+'<p>Select a city to drive. Your cars and money travel with you. Each city remembers your last stop.</p>'
       if (m === 'pause')
         body =
           title('Paused', r ? r.event.name : 'Free roam') +
@@ -217,13 +217,13 @@ export class Interface {
       if (m === 'confirm')
         body =
           title('New game') +
-          '<p>This replaces the current garage, credits, discoveries and event records on this device.</p>' +
+          '<p>This replaces the current garage, money, discoveries and event records on this device.</p>' +
           button('reset', 'Start new game', '', 'primary') +
           button('back', 'Keep current save')
       if (m === 'credits')
         body =
           title('Credits') +
-          '<p>SHUTO EDEN is an original procedural racing game. The city, vehicles, characters, weather and soundscape are built in your browser.</p>' +
+          '<p>PAGLA DRIVER takes you across all eight divisions of Bangladesh. Each city is a fictional course inspired by local streets, rivers and landmarks.</p>' +
           row('Design and development', 'Codex') +
           row('Rendering', 'Three.js') +
           row('Typography', 'Orbitron · Barlow · Noto Sans Bengali') +
@@ -244,7 +244,7 @@ export class Interface {
           row('Time', timer(r.time)) +
           (r.rivals.length ? row('Position', r.position + ' / 4') : '') +
           (r.event.target ? row('Drift', r.score + ' / ' + r.event.target) : '') +
-          row('Payout', '+' + fmt(r.reward) + ' CR') +
+          row('Payout', '+৳' + fmt(r.reward)) +
           button('race', 'Retry', r.index, 'primary') +
           button('events', 'Race events') +
           button('free', 'Free roam')
@@ -289,7 +289,7 @@ export class Interface {
           '</div>' +
           button(
             'select',
-            !owned ? 'Unlock · ' + fmt(c.cost) + ' CR' : p.index === i ? 'Equipped' : 'Equip vehicle',
+            !owned ? 'Unlock · ৳' + fmt(c.cost) : p.index === i ? 'Equipped' : 'Equip vehicle',
             '',
             'primary',
             (!owned && p.credits < c.cost) || p.index === i,
@@ -299,7 +299,7 @@ export class Interface {
                 'upgrade',
                 p.level[i] === 3
                   ? 'Fully upgraded'
-                  : 'Stage ' + (p.level[i] + 1) + ' upgrade · ' + fmt(cost) + ' CR',
+                  : 'Stage ' + (p.level[i] + 1) + ' upgrade · ৳' + fmt(cost),
                 '',
                 'secondary',
                 p.level[i] === 3 || p.credits < cost,
@@ -331,7 +331,7 @@ export class Interface {
                   ' · ' +
                   goal +
                   '</small></div><span>' +
-                  (locked ? 'Locked' : fmt(e.reward) + ' CR') +
+                  (locked ? 'Locked' : '৳' + fmt(e.reward)) +
                   (best ? '<small>✓ ' + timer(best) + '</small>' : '') +
                   '</span>',
                 i,

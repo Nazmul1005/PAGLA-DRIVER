@@ -256,12 +256,28 @@ export function cityAtlas(random) {
     c.ellipse(116, 128, 51, 85, 0, 0, 2 * Math.PI)
     c.fill()
   })
-  cell(1280, 1792, 256, 256, () => {
-    const cloud = c.createRadialGradient(128, 128, 0, 128, 128, 128)
-    cloud.addColorStop(0, '#fff')
-    cloud.addColorStop(0.35, '#ffffffab')
-    cloud.addColorStop(1, '#ffffff00')
-    rect(cloud, 0, 0, 256, 256)
+  cell(1280, 1792, 256, 80, () => {
+    rect('#efc779', 0, 0, 256, 80)
+    rect('#06493c', 6, 6, 244, 68)
+    text(city.landmarkBn, 128, 29, 34, '#fff7e3', 230)
+    text(city.landmark.toUpperCase(), 128, 59, 18, '#ffd891', 230)
+  })
+  cell(1280, 1880, 160, 160, () => {
+    if (city.id === 'dhaka') dot('#f42a41', 80, 80, 76)
+    if (city.id !== 'sylhet') return
+    rect('#802a29', 0, 0, 160, 160)
+    dot('#efb34c', 80, 80, 76)
+    dot('#fff4cc', 80, 80, 68)
+    c.translate(80, 80)
+    for (let j = 0; j < 12; j++) {
+      rect('#153947', -2, -64, 4, 10)
+      c.rotate(Math.PI / 6)
+    }
+    c.rotate(Math.PI / 3)
+    rect('#153947', -3, -51, 6, 54)
+    c.rotate(-2 * Math.PI / 3)
+    rect('#153947', -4, -36, 8, 40)
+    dot('#bf3129', 0, 0, 6)
   })
   cell(1536, 1792, 256, 256, () => {
     for (let j = 0; j < 46; j++) {

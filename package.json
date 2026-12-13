@@ -1,7 +1,7 @@
 {
-  "name": "shuto-eden",
+  "name": "pagla-driver",
   "version": "1.0.0",
-  "description": "SHUTO EDEN, an original standalone browser racing game",
+  "description": "PAGLA DRIVER, an offline browser racing game set across all eight divisions of Bangladesh",
   "private": true,
   "scripts": {
     "test": "node --test tests/*.mjs",

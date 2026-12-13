@@ -1,7 +1,8 @@
 import {city,divisions} from '../world/Bangladesh.js'
 import { defaults } from '../core/Input.js'
 import { cars } from '../vehicles/Cars.js'
-const slot = 'shuto-eden.1'
+const slot = 'pagla-driver.1'
+const legacySlot = 'shuto-eden.1'
 export const settings = () => ({
   quality: 1,
   resolution: 0,
@@ -33,7 +34,8 @@ export const profile = () => ({
 export function load() {
   let data
   try {
-    data = JSON.parse(localStorage.getItem(slot))
+    // Import on the next regular save and leave the old slot intact.
+    data = JSON.parse(localStorage.getItem(slot) ?? localStorage.getItem(legacySlot))
   } catch {}
   const opt = { ...settings(), ...data?.opt, keys: { ...defaults, ...data?.opt?.keys } }
   const player = { ...profile(), ...data?.player }

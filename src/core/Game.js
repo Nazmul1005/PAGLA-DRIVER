@@ -343,7 +343,7 @@ export class Game {
         if (!p.found.includes(j) && this.distance(landmarks[j]) < 32) {
           p.found.push(j)
           p.credits += 650
-          this.ui.note(landmarks[j][2] + ' discovered   +650 CR')
+          this.ui.note(landmarks[j][2] + ' discovered   +৳650')
           this.persist()
         }
     }

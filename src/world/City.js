@@ -111,6 +111,87 @@ function seeded(seed) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 }
 
+// A raised public exhibit faces the discovery point on the main avenue. All
+// structures sit inside the same solid plinth, clear of the surrounding roads.
+function landmark(far, lit, trees, solid) {
+  const { id } = city
+  const x = -39, z = -66
+  const box = (dx, y, dz, w, h, d, color) => far.box(x + dx, y + 3, z + dz, w, h, d, color)
+  const red = 0xc63932, gold = 0xf9ae38, blue = 0x234d62, white = 0xfff8e7
+  box(0, -1.5, 0, 30, 3, 54, 0x305447)
+  solid(x, z, 30, 54, 3.24)
+  box(0, 0.12, 0, 30, 0.24, 54, ivory)
+  const plaque = [1280, 1792, 256, 80]
+  lit.quad(x + 15.04, 1.5, z, 9, 2.75, PI / 2, plaque)
+  lit.quad(x, 1.5, z + 27.04, 9, 2.75, 0, plaque)
+  const emblem = [1280, 1880, 160, 160]
+  if (id === 'dhaka') {
+    // The central frame and red disc are flanked by four shorter pairs.
+    trees.quad(x - 1, 12, z, 14, 14, PI / 2, emblem)
+    for (let i = -2; i <= 2; i++) {
+      const h = i ? 15 - 3 * Math.abs(i) : 19
+      const u = i ? 3 + Math.abs(i) * 2 : 2
+      for (const side of i ? [-1, 1] : [-1, 0, 1])
+        box(u, h / 2, i * 9 + side * (i ? 2 : 4), 1.3, h, 0.94, white)
+      box(u, h, i * 9, 1.3, 1, i ? 5 : 9, white)
+    }
+  } else if (id === 'sylhet') {
+    box(0, 9, 0, 7, 18, 7, red)
+    for (const y of [1, 10, 17.7]) box(0, y, 0, 8, 0.6, 8, ivory)
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2
+      lit.quad(x + 3.53 * sin(a), 17, z + 3.53 * cos(a), 6, 6, a, emblem)
+      box(0, 18.5 + i, 0, 8 - 1.6 * i, 1, 8 - 1.6 * i, blue)
+    }
+    far.drum(x, 25, z, 0.24, 3, gold)
+  } else if (id === 'chattogram') {
+    for (const side of [-1, 1]) {
+      const u = side * 12
+      for (const s of [-1, 1]) {
+        box(0, 11, u + s * 7, 3, 22, 2, gold)
+        box(0, 17, u + s * 3, 0.2, 10, 0.2, metal)
+      }
+      box(0, 22, u, 3, 2, 22, gold)
+      box(0, 12, u, 4, 3.5, 10, red)
+      for (let i = -1; i <= 1; i++) box(i * 5, 2, u, 4.8, 4, 13, cloth[i + 1])
+    }
+  } else if (id === 'rajshahi') {
+    box(-3, 4, 0, 14, 8, 45, 0xbc6444)
+    for (let i = -5; i <= 5; i++) {
+      box(7, 7, i * 4, 7, 0.6, 4, cloth[(i + 5) % 5])
+      for (let j = 0; j < 4; j++) {
+        const u = i * 4 + j - 1.5
+        box(5, 3.8, u, 0.4, 5.9, 0.96, cloth[(i + j + 5) % 5])
+        box(5.24, 1.6, u, 0.1, 0.28, 0.96, gold)
+      }
+    }
+  } else if (id === 'khulna' || id === 'barishal') {
+    const ferry = id === 'barishal'
+    box(0, 1, 0, 11, 2, 39, red)
+    box(0, 3, 0, 14, 2, 44, blue)
+    for (let i = 0; i < (ferry ? 3 : 1); i++) {
+      const y = 4 + i * 3, u = ferry ? 0 : -12, d = ferry ? 36 - i * 4 : 14
+      box(0, y + 1.5, u, 10, 3, d, white)
+      box(0, y + 1.9, u, 10.2, 1.2, d + 0.2, blue)
+      box(0, y + 3, u, 13, 0.24, d + 2, ferry ? red : ivory)
+    }
+    if (!ferry) for (let j = 0; j < 3; j++) box(0, 6, 8 * j, 10, 4, 7, cloth[j])
+    far.drum(x, ferry ? 16 : 10, z - 12, 1.3, 4, red)
+  } else {
+    const palace = id === 'rangpur', h = palace ? 13 : 9
+    box(-3, h / 2, 0, 14, h, 46, palace ? 0xe8ad91 : 0xd07554)
+    for (let i = -5; i <= 5; i++) {
+      box(4.1, h / 2, i * 4, 0.4, h * 0.68, 2.2, blue)
+      far.drum(x + 7, 3, z + i * 4, 0.62, h, ivory)
+    }
+    box(0, h, 0, 19, 1, 48, white)
+    for (const u of palace ? [0] : [-17, 17]) {
+      far.drum(x, h + 3.5, z + u, 4, 3, ivory)
+      for (let j = 0; j < 4; j++) far.drum(x, h + 6.5 + j, z + u, 4 - j * 0.85, 1, palace ? red : blue)
+    }
+  }
+}
+
 export class City {
   blocks = []
   constructor(scene, addBox) {
@@ -123,7 +204,7 @@ export class City {
     for (let x = -1520; x < 1600; x += 160)
       for (let z = -1520; z < 1120; z += 160) {
         if (
-          (Math.abs(x) === 80 && z === -80) ||
+          (x === 80 && z === -80) ||
           (x === -80 && z === 240) ||
           (x === 400 && (z === 240 || z === 400))
         )
@@ -246,7 +327,9 @@ export class City {
       }
       for (const a of [-38, 33]) plant(...point(a, 0), rand(8, 14))
     }
-    if (kind === 0 || kind === 4) {
+    if (x === -80 && z === -80) {
+      landmark(far, lit, trees, solid)
+    } else if (kind === 0 || kind === 4) {
       // A permeable courtyard block with narrow passages between buildings.
       for (const side of [-1, 1]) {
         for (let j = -2; j <= 2; j++) {

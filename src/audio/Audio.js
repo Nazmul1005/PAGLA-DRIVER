@@ -1,10 +1,5 @@
 import { clamp, district } from '../world/Layout.js'
 
-const falls = [
-  [-880, 80],
-  [-1200, -560],
-  [-1360, 560],
-]
 const banks = { Street: 4, Drift: 6, Sport: 6, Muscle: 8, Hyper: 10 }
 
 // Long-running nodes are shared. Only momentary impacts and UI notes create
@@ -61,7 +56,7 @@ export class Sound {
       return node
     }
     this.railPan = pan()
-    this.fallsPan = pan()
+    this.riverPan = pan()
     this.noise = ctx.createBuffer(1, Math.ceil(3.1 * ctx.sampleRate), ctx.sampleRate)
     const samples = this.noise.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
@@ -105,7 +100,7 @@ export class Sound {
     this.rain = hiss(4700, 0.52)
     this.rainSide = hiss(2100, 0.79)
     this.city = hiss(350, 1)
-    this.falls = hiss(1700, 0.4, 'bandpass', this.fallsPan)
+    this.river = hiss(1700, 0.4, 'bandpass', this.riverPan)
     this.rails = hiss(540, 0.65, 'bandpass', this.railPan)
     this.motor = tone('triangle', this.railPan)
     this.hitTime = -1
@@ -198,16 +193,8 @@ export class Sound {
       set(node.pan, clamp(pan, -1, 1), 0.076)
       return Math.max(0, 1 - d / radius) ** 2
     }
-    let nearest = falls[0],
-      distance = Infinity
-    for (const p of falls) {
-      const d = (p[0] - s.x) ** 2 + (p[1] - s.z) ** 2
-      if (d < distance) {
-        distance = d
-        nearest = p
-      }
-    }
-    voice(this.falls, 0.58 * spatial(nearest[0], nearest[1], this.fallsPan, 168))
+    // Follow the southern riverbank as the car approaches a crossing.
+    voice(this.river, 0.23 * spatial(s.x, clamp(s.z, 1140, 1600), this.riverPan, 150))
     const proximity = train ? spatial(train.x, train.z, this.railPan, 204) : 0
     voice(this.rails, proximity * (0.42 + 0.14 * Math.sin(41 * t)))
     voice(this.motor, proximity * 0.124, 92 + proximity * 37)

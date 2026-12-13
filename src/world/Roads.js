@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { texture, reflector, screenUV, uniform, uv as texCoord, vec2 } from 'three/tsl'
 import { height, district } from './Layout.js'
+import { city } from './Bangladesh.js'
 export function canvasMap(w, h, draw) {
   const c = document.createElement('canvas')
   c.width = w
@@ -335,14 +336,15 @@ export class Roads {
     box(steel, 0, 7, 1040, 25, 1, 120, 0x111625)
     for (let z = 982; z < 1100; z += 6)
       box(glow, 0, 6.4, z, 21, 0.18, 0.24, z % 12 === 10 ? 0xff5a43 : 0x36eaff)
-    for (const x of [-960, 320, 960])
+    for (const x of [city.bridge, 320, 960])
       for (const z of [1170, 1350, 1540]) {
+        const deck = height(x, z)
         for (const s of [-1, 1]) {
-          solid(x + 14 * s, z, 2, 3, 41)
-          box(steel, x + 14 * s, 20, z, 2, 42, 3, 0x637b9b)
-          box(glow, x + 14 * s, 20, z + 1.55, 1, 42, 0.1, 0x55efff)
+          solid(x + 14 * s, z, 2, 3, deck + 41)
+          box(steel, x + 14 * s, deck + 20, z, 2, 42, 3, 0x637b9b)
+          box(glow, x + 14 * s, deck + 20, z + 1.55, 1, 42, 0.1, 0x55efff)
         }
-        box(steel, x, 36, z, 30, 3, 2, 0x939daf)
+        box(steel, x, deck + 36, z, 30, 3, 2, 0x939daf)
       }
     batch(terrain, new T.MeshStandardMaterial({ roughness: 0.84 }))
     batch(steel, new T.MeshStandardMaterial({ roughness: 0.55 }))

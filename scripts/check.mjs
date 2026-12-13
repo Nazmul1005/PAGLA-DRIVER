@@ -34,34 +34,38 @@ try {
     )
       report(m.text())
   })
-  const ready = () => page.waitForFunction(() => window.eden?.frames >= 2, null, { timeout: 60000 })
+  const ready = () => page.waitForFunction(() => window.paglaDriver?.frames >= 2, null, { timeout: 60000 })
   const render = async (n = 3) =>
-    page.waitForFunction((f) => eden.frames >= f, (await page.evaluate(() => eden.frames)) + n)
-  const snap = async (name) => page.screenshot({ path: 'artifacts/' + name + '.jpg', quality: 91 })
+    page.waitForFunction((f) => paglaDriver.frames >= f, (await page.evaluate(() => paglaDriver.frames)) + n)
+  const snap = async (name) => page.screenshot({ path: 'artifacts/pagla-driver/' + backend + '/' + name + '.jpg', quality: 91 })
   const key = (k) => page.keyboard.press(k),
     click = (act) =>
       page
         .locator('[data-act="' + act + '"]')
         .first()
         .click()
-  const mode = async (m) => assert.equal(await page.evaluate(() => eden.mode), m)
+  const mode = async (m) => assert.equal(await page.evaluate(() => paglaDriver.mode), m)
   const noGPU = process.argv.includes('nogpu')
   if (noGPU) await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
   await page.goto(
-    pathToFileURL(process.argv.includes('launcher') ? 'index.html' : 'dist/SHUTO-EDEN.html').href +
+    pathToFileURL(process.argv.includes('launcher') ? 'index.html' : 'dist/PAGLA-DRIVER.html').href +
       '?debug=1' +
       (gpu || noGPU ? '' : '&gl=1'),
   )
   await ready()
-  const backend = await page.evaluate(() => eden.backend)
+  const backend = await page.evaluate(() => paglaDriver.backend)
+  assert.equal(await page.title(), 'PAGLA DRIVER · Bangladesh')
+  assert.deepEqual(await page.locator('.brand b').allTextContents(), ['PAGLA', 'DRIVER'])
+  assert.equal(await page.locator('.brand [lang=bn]').textContent(), 'পাগলা ড্রাইভার')
+  assert.match(await page.locator('.balance').textContent(), /^৳1,800$/)
   console.log(backend, 'menu')
   assert.equal(backend, gpu && !noGPU ? 'WebGPU' : 'WebGL2')
   await snap('menu')
   assert(
     await page.evaluate(
       () =>
-        eden.fx.sun.shadow.map?.width === 1024 &&
-        eden.roads.segments.some((m) => m.material === eden.roads.wet),
+        paglaDriver.fx.sun.shadow.map?.width === 1024 &&
+        paglaDriver.roads.segments.some((m) => m.material === paglaDriver.roads.wet),
     ),
   )
   await page.keyboard.down('w')
@@ -69,10 +73,10 @@ try {
   await page.keyboard.up('w')
   await render()
   await mode('drive')
-  assert(await page.evaluate(() => eden.s.speed > 0 && document.getElementById('radar').clientWidth > 100))
+  assert(await page.evaluate(() => paglaDriver.s.speed > 0 && document.getElementById('radar').clientWidth > 100))
   console.log(
     'Driving',
-    await page.evaluate(() => [eden.s.speed, eden.s.z, eden.frames, eden.draws, eden.sound.ctx?.state]),
+    await page.evaluate(() => [paglaDriver.s.speed, paglaDriver.s.z, paglaDriver.frames, paglaDriver.draws, paglaDriver.sound.ctx?.state]),
   )
   await snap('drive')
   if (process.argv.includes('lap')) {
@@ -82,7 +86,7 @@ try {
     await mode('drive')
     const result = await page.evaluate(async () => {
       const start = performance.now(),
-        frames = eden.frames,
+        frames = paglaDriver.frames,
         held = new Set()
       let impact = 0
       const press = (code, on) => {
@@ -91,8 +95,8 @@ try {
         else held.delete(code)
         document.body.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true }))
       }
-      while (eden.mode === 'drive' && performance.now() - start < 78000) {
-        const { s, race } = eden,
+      while (paglaDriver.mode === 'drive' && performance.now() - start < 78000) {
+        const { s, race } = paglaDriver,
           p = race.path[race.next - 1],
           [x, z] = race.point
         const d = Math.hypot(s.x - x, s.z - z),
@@ -113,13 +117,13 @@ try {
       }
       for (const key of held) press(key, false)
       return {
-        seconds: eden.race.time,
-        gate: eden.race.next,
-        won: eden.race.won,
+        seconds: paglaDriver.race.time,
+        gate: paglaDriver.race.next,
+        won: paglaDriver.race.won,
         impact,
-        position: eden.race.position,
-        avgFps: Math.round(((eden.frames - frames) * 1000) / (performance.now() - start)),
-        width: eden.renderer.domElement.width,
+        position: paglaDriver.race.position,
+        avgFps: Math.round(((paglaDriver.frames - frames) * 1000) / (performance.now() - start)),
+        width: paglaDriver.renderer.domElement.width,
       }
     })
     console.log('Real-time keyboard race', result)
@@ -128,20 +132,20 @@ try {
   }
   if (process.argv.includes('scenes')) {
     for (const [name, x, z, yaw, hour] of [
-      ['tech', 0, -800, 0, 18],
-      ['coast', 320, 1280, 0, 12],
-      ['forest', -960, 330, 0, 6],
-      ['falls', -880, 129, 0, 12],
-      ['industrial', 1280, 200, 0, 21],
+      ['uttara', 0, -800, 0, 18],
+      ['sadarghat', 320, 1280, 0, 12],
+      ['ramna', -960, 330, 0, 6],
+      ['buriganga', -960, 1370, 0, 12],
+      ['tejgaon', 1280, 200, 0, 21],
       ['tunnel', 0, 1000, Math.PI, 21],
       ['parking', -104, 294, 0, 12],
       ['highway', 0, 640, Math.PI / 2, 18],
     ]) {
       await page.evaluate(
         ([x, z, a, h]) => {
-          eden.opt.hour = h
-          eden.s.reset(x, z, a)
-          eden.rig.fresh = true
+          paglaDriver.opt.hour = h
+          paglaDriver.s.reset(x, z, a)
+          paglaDriver.rig.fresh = true
         },
         [x, z, yaw, hour],
       )
@@ -149,10 +153,10 @@ try {
       await snap(name)
     }
     await page.evaluate(() => {
-      eden.opt.cam = 2
-      eden.s.reset(4, 80)
-      eden.rig.fresh = true
-      eden.opt.hour = 21
+      paglaDriver.opt.cam = 2
+      paglaDriver.s.reset(4, 80)
+      paglaDriver.rig.fresh = true
+      paglaDriver.opt.hour = 21
     })
     await render()
     await snap('cab')
@@ -161,7 +165,7 @@ try {
     for (let i = 1; i <= 5; i++) {
       await key('c')
       await render()
-      assert.equal(await page.evaluate(() => eden.opt.cam), i % 5)
+      assert.equal(await page.evaluate(() => paglaDriver.opt.cam), i % 5)
       if (i === 2) await snap('cockpit')
     }
     await key('j')
@@ -173,7 +177,7 @@ try {
     await key('m')
     await mode('map')
     await page.locator('#world').click({ position: { x: 80, y: 150 } })
-    assert(await page.evaluate(() => !!eden.waypoint))
+    assert(await page.evaluate(() => !!paglaDriver.waypoint))
     await snap('map')
     await key('Escape')
     await key('g')
@@ -184,7 +188,7 @@ try {
     for (let i = 1; i <= 5; i++) {
       await page.locator('[data-act=preview]').last().click()
       await render()
-      assert.equal(await page.evaluate(() => eden.preview), i % 5)
+      assert.equal(await page.evaluate(() => paglaDriver.preview), i % 5)
     }
     await key('g')
     await mode('drive')
@@ -194,7 +198,7 @@ try {
     await key('v')
     await key('Escape')
     await key('v')
-    assert.equal(await page.evaluate(() => eden.opt.cam), 1)
+    assert.equal(await page.evaluate(() => paglaDriver.opt.cam), 1)
     await key('Escape')
     await mode('pause')
     await click('settings')
@@ -208,18 +212,18 @@ try {
     await render()
     assert(
       await page.evaluate(
-        () => !eden.fx.sun.castShadow && eden.roads.segments.every((m) => m.material === eden.roads.dry),
+        () => !paglaDriver.fx.sun.castShadow && paglaDriver.roads.segments.every((m) => m.material === paglaDriver.roads.dry),
       ),
     )
     await page.locator('[name=shadows]').check()
     await page.locator('[name=reflections]').check()
     await set('quality', 2)
     await render()
-    assert(await page.evaluate(() => !!eden.fx.post && !eden.fx.failed && eden.fx.sun.castShadow))
+    assert(await page.evaluate(() => !!paglaDriver.fx.post && !paglaDriver.fx.failed && paglaDriver.fx.sun.castShadow))
     for (const w of [1, 2, 3, 4, 5, 0]) {
       await set('weather', w)
       await render()
-      assert.equal(await page.evaluate(() => eden.weather), w)
+      assert.equal(await page.evaluate(() => paglaDriver.weather), w)
     }
     await set('weather', 3)
     await set('hour', 6)
@@ -235,8 +239,8 @@ try {
         buttons: Array.from({ length: 17 }, (_, i) => ({ value: i === 7 ? 0.6 : 0, pressed: i === 3 })),
       }
       Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true })
-      eden.input.poll()
-      if (eden.opt.cam !== 2 || eden.input.turn !== 0.55 || eden.input.gas !== 0.6)
+      paglaDriver.input.poll()
+      if (paglaDriver.opt.cam !== 2 || paglaDriver.input.turn !== 0.55 || paglaDriver.input.gas !== 0.6)
         throw Error('Gamepad integration failed')
       delete navigator.getGamepads
     })
@@ -253,28 +257,28 @@ try {
     await mode('drive')
     await render()
     await snap('race')
-    await page.waitForFunction(() => eden.race?.time > 0)
+    await page.waitForFunction(() => paglaDriver.race?.time > 0)
     await render()
     // Exercise the results and save path. tests/race.mjs separately drives all courses at 120 Hz.
     await page.evaluate(() => {
-      eden.s.reset(...eden.race.point)
-      eden.tick()
-      eden.s.reset(0, -410)
-      eden.s.speed = 42
+      paglaDriver.s.reset(...paglaDriver.race.point)
+      paglaDriver.tick()
+      paglaDriver.s.reset(0, -410)
+      paglaDriver.s.speed = 42
     })
     await page.waitForFunction(() =>
       document.querySelector('#compass')?.textContent.includes('BRAKE · RIGHT'),
     )
     await snap('corner')
     await page.evaluate(() => {
-      for (let i = 0; i < 5 && eden.mode === 'drive'; i++) {
-        eden.s.reset(...eden.race.point)
-        eden.tick()
+      for (let i = 0; i < 5 && paglaDriver.mode === 'drive'; i++) {
+        paglaDriver.s.reset(...paglaDriver.race.point)
+        paglaDriver.tick()
       }
     })
     await mode('results')
     await snap('results')
-    assert(await page.evaluate(() => eden.race.won && eden.player.credits === 2450))
+    assert(await page.evaluate(() => paglaDriver.race.won && paglaDriver.player.credits === 2450))
     await click('race')
     await key('Escape')
     await click('free')
@@ -287,22 +291,22 @@ try {
     assert(
       await page.evaluate(
         () =>
-          eden.player.colors[0] === '#29c8fa' &&
-          eden.player.wins[0] === 0 &&
-          eden.player.level[0] === 1 &&
-          eden.opt.keys.camera === 'KeyV',
+          paglaDriver.player.colors[0] === '#29c8fa' &&
+          paglaDriver.player.wins[0] === 0 &&
+          paglaDriver.player.level[0] === 1 &&
+          paglaDriver.opt.keys.camera === 'KeyV',
       ),
     )
     await click('drive')
     await render()
     await key('e')
     await mode('drive')
-    assert(await page.evaluate(() => eden.race?.index === 0))
+    assert(await page.evaluate(() => paglaDriver.race?.index === 0))
     await page.evaluate(() => {
-      eden.race.time = 0
-      for (let i = 0; i < 5 && eden.mode === 'drive'; i++) {
-        eden.s.reset(...eden.race.point)
-        eden.tick()
+      paglaDriver.race.time = 0
+      for (let i = 0; i < 5 && paglaDriver.mode === 'drive'; i++) {
+        paglaDriver.s.reset(...paglaDriver.race.point)
+        paglaDriver.tick()
       }
     })
     await click('free')
@@ -313,31 +317,31 @@ try {
     await render()
     assert(
       await page.evaluate(
-        () => eden.player.index === 1 && eden.player.credits === 750 && eden.s.spec.name === 'Raika GT',
+        () => paglaDriver.player.index === 1 && paglaDriver.player.credits === 750 && paglaDriver.s.spec.name === 'Meghna GT',
       ),
     )
     await page.keyboard.down('s')
-    await page.waitForFunction(() => eden.s.speed < -2)
+    await page.waitForFunction(() => paglaDriver.s.speed < -2)
     await page.keyboard.up('s')
     await key('r')
     await page.keyboard.down('ArrowUp')
-    await page.waitForFunction(() => eden.s.speed > 10)
+    await page.waitForFunction(() => paglaDriver.s.speed > 10)
     await page.keyboard.down('d')
     await page.keyboard.down('Space')
-    await page.waitForFunction(() => eden.s.slip > 0.3 && eden.s.steer > 0)
+    await page.waitForFunction(() => paglaDriver.s.slip > 0.3 && paglaDriver.s.steer > 0)
     await page.keyboard.up('Space')
     await page.keyboard.up('d')
     await page.keyboard.up('ArrowUp')
     await key('r')
     await page.keyboard.down('ArrowLeft')
-    await page.waitForFunction(() => eden.s.steer < 0)
+    await page.waitForFunction(() => paglaDriver.s.steer < 0)
     await page.keyboard.up('ArrowLeft')
     console.log(
       'Gamepad mock, corner cue, race, results, retry, second car, driving inputs and reload checked',
     )
     if (gpu) {
-      await page.evaluate(() => eden.renderer.onDeviceLost())
-      await page.waitForFunction(() => eden.backend === 'WebGL2')
+      await page.evaluate(() => paglaDriver.renderer.onDeviceLost())
+      await page.waitForFunction(() => paglaDriver.backend === 'WebGL2')
       await render()
       await mode('pause')
       await key('Escape')

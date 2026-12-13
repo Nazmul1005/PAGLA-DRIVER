@@ -62,5 +62,5 @@ const html =
   licenses +
   '-->'
 mkdirSync('dist', { recursive: true })
-writeFileSync('dist/SHUTO-EDEN.html', html)
-console.log('Built dist/SHUTO-EDEN.html', Math.round(html.length / 1024), 'KiB')
+writeFileSync('dist/PAGLA-DRIVER.html', html)
+console.log('Built dist/PAGLA-DRIVER.html', Math.round(html.length / 1024), 'KiB')

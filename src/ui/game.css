@@ -16,7 +16,7 @@ body {
   background: #060a19;
   color: #f3f8ff;
   font:
-    600 var(--unit) Body,
+    600 var(--unit) Body, Bangla,
     sans-serif;
   user-select: none;
   font-variant-numeric: tabular-nums;
@@ -124,11 +124,11 @@ header {
   letter-spacing: 0.04em;
 }
 .balance strong {
-  font-size: 0.69em;
+  font: 700 1em/1.25 Bangla, sans-serif;
   letter-spacing: 0.03em;
   color: #021019;
   background: var(--blue);
-  padding: 0.1em 0.45em;
+  padding: 0 0.35em;
   transform: skewX(-10deg);
 }
 .icon {
@@ -223,59 +223,43 @@ section {
   width: 20.6em;
 }
 .brand {
-  width: 100%;
-  margin: 0 0 2.85em 0.16em;
-  filter: drop-shadow(0 3px 16px #0a80fc33);
+  margin: 0 0 1.45em 0.16em;
+  filter: drop-shadow(0 3px 16px #00241f80);
 }
 .brand b {
   display: block;
   color: white;
-  font:
-    900 4.88em/0.91 Display,
-    sans-serif;
-  letter-spacing: -0.065em;
+  font: 900 5.04em/0.92 Display, sans-serif;
+  letter-spacing: -0.052em;
   transform: skewX(-11deg) scaleX(1.05);
   transform-origin: left bottom;
 }
 .brand b + b {
-  font-size: 6.12em;
-  color: var(--blue);
+  font-size: 4.5em;
+  color: #65f0c2;
   margin-left: -0.12em;
-  letter-spacing: -0.045em;
-  text-shadow: 0 0 0.32em #19c5ff29;
+  text-shadow: 0 0 0.32em #10d49230;
 }
 .brand div {
   display: flex;
   align-items: center;
-  gap: 1em;
+  gap: 0.7em;
   margin-top: 0.85em;
-  color: #c2f7ff;
-  font: bold 0.89em sans-serif;
-  letter-spacing: 0.51em;
+  color: white;
+  font: 800 1em Body, sans-serif;
+  letter-spacing: 0.2em;
 }
-.brand em {
-  flex: 1;
-  height: 2px;
-  transform: skewX(-22deg);
-  background: linear-gradient(
-    90deg,
-    var(--blue) 69%,
-    transparent 69% 75%,
-    var(--blue) 75% 82%,
-    transparent 82% 88%,
-    var(--blue) 88%
-  );
+.brand div::before {
+  content: '';
+  width: 1.75em;
+  height: 1.05em;
+  background: radial-gradient(circle at 45% center, #f42a41 0 30%, #006a4e 32%);
 }
-.brand em:last-child {
-  background: linear-gradient(
-    90deg,
-    var(--blue) 12%,
-    transparent 12% 18%,
-    var(--blue) 18% 25%,
-    transparent 25% 31%,
-    var(--blue) 31%
-  );
-  margin-left: -0.45em;
+.brand [lang='bn'] {
+  margin-left: auto;
+  font: 700 1.12em Bangla, sans-serif;
+  letter-spacing: normal;
+  color: #aeffe4;
 }
 nav {
   display: grid;
@@ -766,11 +750,8 @@ output {
   }
 }
 
-.brand div {font:800 1em Body;letter-spacing:.34em;color:#fff}
-.brand {margin-bottom:1.45em}
-.brand div:before{content:'';width:1.75em;height:1.05em;background:radial-gradient(circle at 46% center,#f42a41 0 29%,#006a4e 31%)}
-.brand em:first-of-type{display:none}
 [data-mode='home'] nav button {height:2.27em}
+[data-mode='home'] nav .current, [data-mode='home'] nav button:focus-visible {background:linear-gradient(106deg,#8ffadb,#40d9a5)}
 [data-mode='home'] nav button[data-act='divisions']:not(.current){background:#062c2ef0;color:#7affd1}
 [data-mode='divisions'] section {width:min(57em,90vw);left:50%;top:50%;transform:translate(-50%,-50%);max-height:78vh;background:linear-gradient(130deg,#051829fa,#071321f2);border-top:2px solid #65f0c2}
 [data-mode='divisions'] section>small {color:#65f0c2}
