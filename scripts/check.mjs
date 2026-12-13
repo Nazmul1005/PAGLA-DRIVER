@@ -25,6 +25,12 @@ try{
  await page.keyboard.down('w');await page.waitForTimeout(1200);await page.keyboard.up('w');await render()
  await mode('drive');assert(await page.evaluate(()=>eden.s.speed>0&&document.getElementById('radar').clientWidth>100))
  console.log('Driving',await page.evaluate(()=>[eden.s.speed,eden.s.z,eden.frames,eden.draws,eden.sound.ctx?.state]));await snap('drive')
+ if(process.argv.includes('scenes')){
+  for(const [name,x,z,yaw,hour] of [['tech',0,-800,0,18],['coast',320,1280,0,12],['forest',-960,330,0,6],['falls',-880,129,0,12],['industrial',1280,200,0,21],['tunnel',0,1000,Math.PI,21],['parking',-104,294,0,12],['highway',0,640,Math.PI/2,18]]){
+   await page.evaluate(([x,z,a,h])=>{eden.opt.hour=h;eden.s.reset(x,z,a);eden.rig.fresh=true},[x,z,yaw,hour]);await render(5);await snap(name)
+  }
+  await page.evaluate(()=>{eden.opt.cam=2;eden.s.reset(4,80);eden.rig.fresh=true;eden.opt.hour=21});await render();await snap('cab')
+ }
  if(process.argv.includes('suite')){
   for(let i=1;i<=5;i++){
    await key('c');await render();assert.equal(await page.evaluate(()=>eden.opt.cam),i%5)
