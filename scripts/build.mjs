@@ -12,6 +12,6 @@ for(const [name,font,weight,style] of [['Display','orbitron',900,'normal'],['Con
  css+='@font-face{font-family:'+name+';font-weight:'+weight+';font-style:'+style+';src:url(data:font/woff2;base64,'+readFileSync(url).toString('base64')+')}'
 }
 const licenses=['three','@fontsource/barlow','@fontsource/barlow-condensed','@fontsource/orbitron'].map(n=>read('node_modules/'+n+'/LICENSE')).join('\n')
-const html=read('index.html').replace('<!--styles-->',()=>'<style>'+css+'</style>').replace('<!--bundle-->',()=>'<script>'+js.text.replaceAll('</script','<\\/script')+'</script>')+'\n<!--'+licenses+'-->'
+const html=read('index.html').replace('<!--styles-->',()=>'<style>'+css+'</style>').replace(/<script id="launch">[\s\S]*?<\/script>/,()=>'<script>'+js.text.replaceAll('</script','<\\/script')+'</script>')+'\n<!--'+licenses+'-->'
 mkdirSync('dist',{recursive:true});writeFileSync('dist/SHUTO-EDEN.html',html)
 console.log('Built dist/SHUTO-EDEN.html',Math.round(html.length/1024),'KiB')

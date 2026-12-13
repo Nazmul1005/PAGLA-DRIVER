@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {pass,uniform,uv,vec2} from 'three/tsl'
+import {pass,uniform,uv,vec2,float,perspectiveDepthToViewZ} from 'three/tsl'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
 import {studio} from './Studio.js'
 import {height,parking,tunnel} from '../world/Layout.js'
@@ -34,7 +34,16 @@ export class Effects{
   const dir=uv().sub(.5).mul(this.streak).mul(uv().sub(.5).length())
   let color=image.mul(.36)
   for(let i=0;i<4;i++)color=color.add(image.sample(uv().add(dir.mul(i/3)).add(vec2(i%2?1:-1,i<2?1:-1).mul(radius))).mul(.16))
-  this.post.outputNode=color.add(glow)
+  // Opposing depth samples cancel the slope of flat surfaces. Keep only nearby occlusion.
+  const depth=main.getTextureNode('depth')
+  const sampleDepth=offset=>perspectiveDepthToViewZ(depth.sample(uv().add(offset)).r,float(camera.near),float(camera.far)).negate()
+  let shade=float(0)
+  for(const [x,y] of [[.004,0],[0,.007],[.005,.009],[.005,-.009]]){
+   const delta=vec2(x,y),a=dist.sub(sampleDepth(delta)),b=dist.sub(sampleDepth(delta.negate()))
+   const local=a.abs().max(b.abs()).div(1.5).oneMinus().clamp()
+   shade=shade.add(a.add(b).sub(.018).mul(3).clamp().mul(local))
+  }
+  this.post.outputNode=color.mul(shade.mul(.1).oneMinus()).add(glow)
  }
  render(renderer,camera,quality,menu,speed){
   if(quality===2&&!this.failed){

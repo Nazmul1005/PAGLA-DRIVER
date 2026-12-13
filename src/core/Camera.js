@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {height,parking,tunnel,clamp} from '../world/Layout.js'
+import {height,parking,tunnel} from '../world/Layout.js'
 const {sin,cos,PI,atan2}=Math
 const aim=new T.Vector3(),pos=new T.Vector3(),probe=new T.Vector3()
 export const cameraNames=['Chase','Close chase','Cockpit','Hood','Cinematic']

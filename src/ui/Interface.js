@@ -86,7 +86,7 @@ export class Interface{
   this.highlight(ui.querySelector('nav button'))
  }
  update(){
-  const g=this.g,{s,race:r,player:p}=g
+  const g=this.g,{s,race:r}=g
   if(g.mode!=='drive')return
   const now=performance.now();if(now-this.last<35)return;this.last=now
   const text=(id,str)=>{const n=$(id);if(n.textContent!==String(str))n.textContent=str}

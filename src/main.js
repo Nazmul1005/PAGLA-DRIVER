@@ -14,16 +14,18 @@ const params=new URLSearchParams(location.search),boot=document.getElementById('
 const parked={x:4,z:80,speed:0,steer:0,throttle:0,brake:0,yaw:0,rpm:850,heave:0,roll:0,pitch:0}
 async function init(){
  const g=new Game(),world=g.world=new Obstacles(),scene=g.scene=new T.Scene(),camera=g.camera=new T.PerspectiveCamera(60,1,.039,1060)
- const city=new City(scene,world.add),roads=new Roads(scene,world.add),life=g.life=new Life(scene,world.add),sky=g.sky=new Sky(scene,()=>g.sound.thunder())
+ const city=new City(scene,world.add),roads=g.roads=new Roads(scene,world.add),life=g.life=new Life(scene,world.add),sky=g.sky=new Sky(scene,()=>g.sound.thunder())
  const fx=g.fx=new Effects(scene),markers=new Markers(scene),garage=new Map()
  if(params.has('debug'))window.eden=g
  let renderer,adaptive=1,sample=0,secs=0,prev=performance.now(),changing=false,safe=false
  function resize(){
   const {resolution,scale,quality,shadows}=g.opt
-  const ratio=(resolution?resolution/innerHeight:Math.min(1.5,devicePixelRatio))*scale*adaptive*(quality===0?.77:1)
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+  const ratio=(resolution?resolution/Math.max(1,innerHeight):Math.min(1.5,devicePixelRatio))*scale*adaptive*(quality===0?.77:1)
+  camera.aspect=innerWidth/Math.max(1,innerHeight);camera.updateProjectionMatrix()
   renderer.setSize(Math.max(1,Math.round(innerWidth*ratio)),Math.max(1,Math.round(innerHeight*ratio)),false)
-  renderer.shadowMap.enabled=shadows&&!safe;renderer.shadowMap.type=T.PCFShadowMap
+  const shadowsOn=shadows&&!safe
+  if(fx.sun.castShadow!==shadowsOn){fx.sun.castShadow=shadowsOn;roads.wet.needsUpdate=true;roads.dry.needsUpdate=true}
+  renderer.shadowMap.enabled=shadowsOn;renderer.shadowMap.type=T.PCFShadowMap
  }
  g.resize=()=>{adaptive=1;resize()};window.addEventListener('resize',g.resize)
  async function bind(gl){
@@ -33,7 +35,7 @@ async function init(){
  async function fallback(e){
   if(changing)return
   if(safe){changing=true;return fail(e)}
-  safe=true;changing=true;g.ui.note('Switching to compatibility graphics');if(g.mode==='drive')g.show('pause')
+  safe=true;changing=true;if(g.mode==='drive')g.show('pause');g.ui.note('Switching to compatibility graphics')
   try{await bind(true)}catch(err){fail(err)}
  }
  await bind(params.has('gl'));g.start()

@@ -29,7 +29,7 @@ export class Physics {
   const front=Math.atan2(u*Math.tan(this.steer)-v-a*r,Math.max(V,3))
   const rear=Math.atan2(b*r-v,Math.max(V,3))
   const fy=nf*budget*Math.tanh(front*9),ry=nr*budget*Math.tanh(rear*10/c.drift)
-  const yTorque=m*(fy*a-ry*b),inertia=m*1.72
+  const yTorque=m*(fy*a-ry*b),inertia=m*1.72*(.8+.2*m/1350)
   this.omega+=dt*(yTorque/inertia-r*(hand?.32:1.05+Math.abs(v)*.32))
   this.side+=dt*(fy+ry-u*r-v*(hand?.34:.94))
   const slope=(height(this.x+sa,this.z-ca)-height(this.x-sa,this.z+ca))/2
@@ -56,7 +56,7 @@ export class Physics {
    if(ds>=8.41||ds===0)continue
    const d=Math.sqrt(ds);dx/=d;dz/=d
    this.x+=dx*(2.9-d)*.5;this.z+=dz*(2.9-d)*.5
-   const j=Math.max(0,(t.vx-vx)*dx+(t.vz-vz)*dz)*.8
+   const j=Math.max(0,(t.vx-vx)*dx+(t.vz-vz)*dz)*1.6*1350/(1350+m)
    vx+=dx*j;vz+=dz*j;this.impact=Math.max(this.impact,j)
   }
   this.speed=vx*sa-vz*ca;this.side=vx*ca+vz*sa
