@@ -1,118 +1,522 @@
-import {tune} from '../vehicles/Cars.js'
-import {events} from '../gameplay/Race.js'
-import {district,districts} from '../world/Layout.js'
-import {landmarks} from '../gameplay/Save.js'
-import {keyName,labels} from '../core/Input.js'
-import {cameraNames} from '../core/Camera.js'
-import {drawMap,mapTarget} from './Map.js'
-const icons={
- drive:'M6 3L21 12 6 21Z',new:'M4 12h16M12 4v16',free:'M12 2a10 10 0 1 0 .01 0M16 8l-2 6-6 2 2-6z',
- events:'M4 22V3M5 4c6-5 9 5 16 0v11c-8 4-10-5-16 0M10 4v4l6 2V6M5 8l5-1v6m6 1v-4l5-1',
- garage:'M3 12l2.5-6h13l2.5 6v6H3zM3 12h18M6 15h2m8 0h2M5 18v2m14-2v2',
- settings:'M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9M11 4a2 2 0 1 0 .01 0m5 6a2 2 0 1 0 .01 0m-7 6a2 2 0 1 0 .01 0',
- credits:'M12 2a10 10 0 1 0 .01 0M12 11v6m0-10v.5',full:'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
- mute:'M3 9v6h4l6 5V4L7 9zM16 9q3 3 0 6m3-9q6 6 0 12',off:'M3 9v6h4l6 5V4L7 9zM17 10l5 5m0-5l-5 5',
- pin:'M19 10q0 5-7 12Q5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
- map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15',back:'M20 12H4l7-7M4 12l7 7',
- guide:'M2 5h20v14H2zM6 9h1m3 0h1m3 0h1m3 0h.1M7 14h10',tour:'M3 6h12v13H3zM15 10l6-3v11l-6-3',
- home:'M2 12l10-9 10 9M5 10v11h14V10',arrow:'M5 12h14l-6-6m6 6l-6 6',
- clock:'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',moon:'M20 15A9 9 0 0 1 9 3a9.3 9.3 0 1 0 11 12z',sun:'M12 7a5 5 0 1 0 .01 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12l2 2M4 20l2-2M18 6l2-2',cloud:'M6 18a5 5 0 0 1 0-10 6 6 0 0 1 11 2 4 4 0 0 1 1 8z'
+import { tune } from '../vehicles/Cars.js'
+import { events } from '../gameplay/Race.js'
+import { district, districts } from '../world/Layout.js'
+import { landmarks } from '../gameplay/Save.js'
+import { keyName, labels } from '../core/Input.js'
+import { cameraNames } from '../core/Camera.js'
+import { drawMap, mapTarget } from './Map.js'
+const icons = {
+  drive: 'M6 3L21 12 6 21Z',
+  new: 'M4 12h16M12 4v16',
+  free: 'M12 2a10 10 0 1 0 .01 0M16 8l-2 6-6 2 2-6z',
+  events: 'M4 22V3M5 4c6-5 9 5 16 0v11c-8 4-10-5-16 0M10 4v4l6 2V6M5 8l5-1v6m6 1v-4l5-1',
+  garage: 'M3 12l2.5-6h13l2.5 6v6H3zM3 12h18M6 15h2m8 0h2M5 18v2m14-2v2',
+  settings:
+    'M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9M11 4a2 2 0 1 0 .01 0m5 6a2 2 0 1 0 .01 0m-7 6a2 2 0 1 0 .01 0',
+  credits: 'M12 2a10 10 0 1 0 .01 0M12 11v6m0-10v.5',
+  full: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
+  mute: 'M3 9v6h4l6 5V4L7 9zM16 9q3 3 0 6m3-9q6 6 0 12',
+  off: 'M3 9v6h4l6 5V4L7 9zM17 10l5 5m0-5l-5 5',
+  pin: 'M19 10q0 5-7 12Q5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
+  map: 'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15',
+  back: 'M20 12H4l7-7M4 12l7 7',
+  guide: 'M2 5h20v14H2zM6 9h1m3 0h1m3 0h1m3 0h.1M7 14h10',
+  tour: 'M3 6h12v13H3zM15 10l6-3v11l-6-3',
+  home: 'M2 12l10-9 10 9M5 10v11h14V10',
+  arrow: 'M5 12h14l-6-6m6 6l-6 6',
+  clock: 'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  moon: 'M20 15A9 9 0 0 1 9 3a9.3 9.3 0 1 0 11 12z',
+  sun: 'M12 7a5 5 0 1 0 .01 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12l2 2M4 20l2-2M18 6l2-2',
+  cloud: 'M6 18a5 5 0 0 1 0-10 6 6 0 0 1 11 2 4 4 0 0 1 1 8z',
 }
-const ico=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[n]+'"/></svg>'
-const $=id=>document.getElementById(id),ui=$('ui'),hud=$('hud')
-const fmt=n=>n.toLocaleString('en-US'),pad=n=>String(n).padStart(2,'0')
-const timer=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t)%60)+'.'+pad(Math.floor(t*100)%100)
-const weather=['Clear','Cloudy','Light rain','Heavy rain','Storm','Fog']
-const key=k=>'<kbd>'+keyName(k)+'</kbd>'
-function button(cmd,body,value='',cls='',disabled=false){return '<button class="'+cls+'" data-act="'+cmd+'" data-val="'+value+'" '+(disabled?'disabled':'')+'>'+body+'</button>'}
-const iconButton=(cmd,title,icon=cmd)=>'<button class="icon" data-act="'+cmd+'" aria-label="'+title+'" title="'+title+'">'+ico(icon)+'</button>'
-const menu=(rows)=>'<nav>'+rows.map(([cmd,label])=>button(cmd,ico(cmd)+label+'<i>'+ico('arrow')+'</i>')).join('')+'</nav>'
-const title=(name,tag='Shuto Eden')=>'<small>'+tag+'</small><h2>'+name+'</h2>'
-const logo='<div class="brand"><b>SHUTO</b><b>EDEN</b><div><em></em>首都エデン<em></em></div></div>'
-const balance=p=>'<span class="balance"><strong>CR</strong>'+fmt(p.credits)+'</span>'
-const paint=['#e1edff','#29c8fa','#ff2156','#ec7327','#ffee53','#8c46fa','#23e69c','#171728']
-const row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>'
-const stat=(a,b,level)=>row(a,'<div class="scale"><em style="width:'+Math.round(100*level)+'%"></em></div><b>'+b+'</b>')
-export class Interface{
- constructor(g){
-  this.g=g
-  ui.addEventListener('click',e=>{
-   const b=e.target.closest('button');if(b){const {act,val}=b.dataset;g.do(act,val!==undefined&&val!==''&&Number.isFinite(Number(val))?Number(val):val)}
-   else if(e.target.id==='world'&&!g.race){g.waypoint=mapTarget(e.target,g,e.clientX,e.clientY);g.persist();this.show()}
-  })
-  ui.addEventListener('input',e=>{const el=e.target;if(!el.name)return;g.opt[el.name]=el.type==='checkbox'?el.checked:+el.value;if(el.type==='range')el.nextElementSibling.textContent=el.value;g.persist();g.resize()})
-  ui.addEventListener('pointerover',e=>{const b=e.target.closest('nav button');if(b)this.highlight(b)})
- }
- highlight(b){ui.querySelector('.current')?.classList.remove('current');b?.classList.add('current')}
- move(d){const list=[...ui.querySelectorAll('nav button,section button:not(:disabled)')];if(!list.length)return;const b=list[(list.indexOf(ui.querySelector('.current'))+d+list.length)%list.length];this.highlight(b);b.focus()}
- confirm(){(ui.querySelector('button:focus')||ui.querySelector('.current')||ui.querySelector('section button:not(:disabled)'))?.click()}
- dismiss(){clearTimeout(this.to);$('toast').classList.remove('on')}
- note(txt){$('toast').textContent=txt;$('toast').classList.add('on');clearTimeout(this.to);this.to=setTimeout(()=>$('toast').classList.remove('on'),2300)}
- show(){
-  const g=this.g,{mode:m,player:p,opt:o,race:r}=g,k=o.keys
-  document.body.dataset.mode=m;hud.hidden=m!=='drive';ui.innerHTML='';this.last=0
-  if(m==='drive'){
-   hud.innerHTML='<div id="place"></div><div id="climate"></div><div id="progress"></div><div id="compass"></div><div id="count"></div><div id="mini"><canvas id="radar" width="384" height="384"></canvas><span>'+key(k.map)+' MAP</span></div><div id="meter"><small>'+g.s.spec.name+'</small><div><b id="gear"></b><strong id="speed"></strong><i>KM/H</i></div><div id="tach"><em></em></div></div><div id="prompt"></div>'
-   return
+const ico = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[n] + '"/></svg>'
+const $ = (id) => document.getElementById(id),
+  ui = $('ui'),
+  hud = $('hud')
+const fmt = (n) => n.toLocaleString('en-US'),
+  pad = (n) => String(n).padStart(2, '0')
+const timer = (t) =>
+  pad(Math.floor(t / 60)) + ':' + pad(Math.floor(t) % 60) + '.' + pad(Math.floor(t * 100) % 100)
+const weather = ['Clear', 'Cloudy', 'Light rain', 'Heavy rain', 'Storm', 'Fog']
+const key = (k) => '<kbd>' + keyName(k) + '</kbd>'
+function button(cmd, body, value = '', cls = '', disabled = false) {
+  return (
+    '<button class="' +
+    cls +
+    '" data-act="' +
+    cmd +
+    '" data-val="' +
+    value +
+    '" ' +
+    (disabled ? 'disabled' : '') +
+    '>' +
+    body +
+    '</button>'
+  )
+}
+const iconButton = (cmd, title, icon = cmd) =>
+  '<button class="icon" data-act="' +
+  cmd +
+  '" aria-label="' +
+  title +
+  '" title="' +
+  title +
+  '">' +
+  ico(icon) +
+  '</button>'
+const menu = (rows) =>
+  '<nav>' +
+  rows.map(([cmd, label]) => button(cmd, ico(cmd) + label + '<i>' + ico('arrow') + '</i>')).join('') +
+  '</nav>'
+const title = (name, tag = 'Shuto Eden') => '<small>' + tag + '</small><h2>' + name + '</h2>'
+const logo = '<div class="brand"><b>SHUTO</b><b>EDEN</b><div><em></em>首都エデン<em></em></div></div>'
+const balance = (p) => '<span class="balance"><strong>CR</strong>' + fmt(p.credits) + '</span>'
+const paint = ['#e1edff', '#29c8fa', '#ff2156', '#ec7327', '#ffee53', '#8c46fa', '#23e69c', '#171728']
+const row = (a, b) => '<div class="row"><span>' + a + '</span>' + b + '</div>'
+const stat = (a, b, level) =>
+  row(a, '<div class="scale"><em style="width:' + Math.round(100 * level) + '%"></em></div><b>' + b + '</b>')
+export class Interface {
+  constructor(g) {
+    this.g = g
+    ui.addEventListener('click', (e) => {
+      const b = e.target.closest('button')
+      if (b) {
+        const { act, val } = b.dataset
+        g.do(act, val !== undefined && val !== '' && Number.isFinite(Number(val)) ? Number(val) : val)
+      } else if (e.target.id === 'world' && !g.race) {
+        g.waypoint = mapTarget(e.target, g, e.clientX, e.clientY)
+        g.persist()
+        this.show()
+      }
+    })
+    ui.addEventListener('input', (e) => {
+      const el = e.target
+      if (!el.name) return
+      g.opt[el.name] = el.type === 'checkbox' ? el.checked : +el.value
+      if (el.type === 'range') el.nextElementSibling.textContent = el.value
+      g.persist()
+      g.resize()
+    })
+    ui.addEventListener('pointerover', (e) => {
+      const b = e.target.closest('nav button')
+      if (b) {
+        if (document.activeElement.closest('nav')) document.activeElement.blur()
+        this.highlight(b)
+      }
+    })
   }
-  if(m==='tour'){ui.innerHTML='<footer>'+button('back',key(k.tour)+' Exit city tour')+'</footer>';return}
-  if(m==='home'){
-   ui.innerHTML='<header>'+balance(p)+iconButton('mute',o.volume?'Mute':'Enable sound',o.volume?'mute':'off')+(document.fullscreenEnabled?iconButton('full','Fullscreen'):'')+'</header><div class="start">'+logo+menu([...(p.started?[['drive','Continue']]:[]),['new','New Game'],['free','Free Roam'],['events','Race Events'],['garage','Garage'],['settings','Settings'],['credits','Credits']])+'</div><footer><div>'+button('guide',key(k.guide)+' Controls')+button('tour',key(k.tour)+' City tour')+'</div>'+button('garage','<span class="model"><small>'+ico('garage')+' CURRENT VEHICLE</small>'+g.s.spec.name+'</span>'+key(k.garage),'','modelBtn')+'</footer>'
-  }else{
-   let body=''
-   if(m==='pause')body=title('Paused',r?r.event.name:'Free roam')+menu([['drive','Resume'],['map','World Map'],...(!r?[['garage','Garage'],['events','Race Events']]:[['free','Leave Race']]),['settings','Settings'],['guide','Controls'],['home','Main Menu']])
-   if(m==='confirm')body=title('New game')+'<p>This replaces the current garage, credits, discoveries and event records on this device.</p>'+button('reset','Start new game','','primary')+button('back','Keep current save')
-   if(m==='credits')body=title('Credits')+'<p>SHUTO EDEN is an original procedural racing game. The city, vehicles, characters, weather and soundscape are built in your browser.</p>'+row('Design and development','Codex')+row('Rendering','Three.js')+row('Typography','Orbitron · Barlow')+row('Active renderer',g.backend)+button('tour','Tour the city','','primary')
-   if(m==='results')body=title(r.won?'Victory':r.event.limit?'Time up':r.event.target?'Target missed':'Race finished',r.event.name)+row('Time',timer(r.time))+(r.rivals.length?row('Position',r.position+' / 4'):'')+(r.event.target?row('Drift',r.score+' / '+r.event.target):'')+row('Payout','+'+fmt(r.reward)+' CR')+button('race','Retry',r.index,'primary')+button('events','Race events')+button('free','Free roam')
-   if(m==='garage'){
-    const i=g.preview,c=tune(i,p.level[i]),owned=p.owned.includes(i),cost=(p.level[i]+1)*850
-    body=title('Garage','Vehicle '+pad(i+1)+' / 05')+'<div class="choose">'+button('preview',ico('left')+'<span>Previous</span>',-1)+'<b>'+c.name+'</b>'+button('preview',ico('right')+'<span>Next</span>',1)+'</div><small>'+c.type+' &nbsp; / &nbsp; '+fmt(c.mass)+' KG</small>'+stat('Top speed',c.top+' km/h',c.top/385)+stat('Acceleration',c.acc.toFixed(1)+' m/s²',c.acc/16)+stat('Grip',c.grip.toFixed(2)+' g',c.grip/1.7)+stat('Braking',c.braking.toFixed(1)+' m/s²',c.braking/17)+'<h4>Body paint</h4><div class="colors">'+paint.map((hex,j)=>button('paint','<span style="background:'+hex+'" title="'+['Pearl','Azure','Cherry','Amber','Lemon','Violet','Jade','Carbon'][j]+'"></span>',hex,p.colors[i]===hex?'swatch active':'swatch',!owned)).join('')+'</div>'+button('select',!owned?'Unlock · '+fmt(c.cost)+' CR':p.index===i?'Equipped':'Equip vehicle','','primary',!owned&&p.credits<c.cost||p.index===i)+(owned?button('upgrade',p.level[i]===3?'Fully upgraded':'Stage '+(p.level[i]+1)+' upgrade · '+fmt(cost)+' CR','','secondary',p.level[i]===3||p.credits<cost):'')
-   }
-   if(m==='events')body=title('Race events',p.wins.length+' of 6 won')+events.map((e,i)=>{
-    const locked=i>p.wins.length+1,best=p.best[i],goal=e.target?e.target+' drift':e.limit?e.limit+' s':e.laps>1?e.laps+' laps':'Finish first'
-    return button('race','<b>'+pad(i+1)+'</b><div>'+e.name+'<small>'+e.type+' · '+goal+'</small></div><span>'+(locked?'Locked':fmt(e.reward)+' CR')+(best?'<small>✓ '+timer(best)+'</small>':'')+'</span>',i,'event',locked)
-   }).join('')+'<p>Win a new event to unlock the next route.</p>'
-   if(m==='map')body=title('World map',p.found.length+' / '+landmarks.length+' landmarks')+'<canvas id="world" width="880" height="880"></canvas>'+(r?'<p>'+r.event.name+' · Checkpoint '+r.next+'</p>':'<p>Click to set a waypoint. Pink numbers mark events.</p>'+ (g.waypoint?button('clear','Clear waypoint'):'')+button('events','Race events'))
-   if(m==='guide')body=title('Controls')+Object.entries(labels).map(([a,b])=>row(b,button('bind',g.binding===a?'Press a key':keyName(k[a]),a,'keybind'))).join('')+'<p>Click a binding to change it. Arrow keys also drive. Drag to look around. Brake to a stop and hold to reverse.</p><p>Gamepad · RT / LT pedals, left stick steering, A handbrake, B back, X interact, Y camera, LB recover, RB tour, View map, Start pause.</p>'+button('bindings','Reset bindings','','secondary')
-   if(m==='settings'){
-    const select=(id,label,items,values)=>row(label,'<select aria-label="'+label+'" name="'+id+'">'+items.map((v,j)=>'<option value="'+(values?.[j]??j)+'" '+(o[id]===(values?.[j]??j)?'selected':'')+'>'+v+'</option>').join('')+'</select>')
-    const range=(id,label,min,max,step)=>row(label,'<input aria-label="'+label+'" type="range" name="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+o[id]+'"><output>'+o[id]+'</output>')
-    const check=(id,label)=>row(label,'<input aria-label="'+label+'" type="checkbox" name="'+id+'" '+(o[id]?'checked':'')+'>')
-    body=title('Settings',g.backend)+select('quality','Graphics',['Performance','Balanced','Cinematic'])+select('resolution','Resolution',['Window','720p','1080p','1440p'],[0,720,1080,1440])+range('scale','Render scale',.5,1.5,.1)+check('shadows','Shadow maps')+check('reflections','Road reflections')+range('volume','Volume',0,1,.01)+range('mouse','Look sensitivity',.25,2,.05)+select('cam','Camera',cameraNames)+range('fov','Field of view',48,86,1)+select('weather','Weather',['Dynamic',...weather],[-1,0,1,2,3,4,5])+select('hour','Time',['Dynamic','Dawn','Noon','Sunset','Night'],[-1,6,12,18,21])+button('guide','Controls & bindings','','secondary')
-   }
-   ui.innerHTML='<header>'+balance(p)+'</header><section>'+body+'</section>'+(m==='results'?'':'<footer>'+button('back',key('Esc')+' Back')+'</footer>')
-   if(m==='map')drawMap($('world'),g,true)
+  highlight(b) {
+    ui.querySelector('.current')?.classList.remove('current')
+    b?.classList.add('current')
   }
-  this.highlight(ui.querySelector('nav button'))
- }
- update(){
-  const g=this.g,{s,race:r}=g
-  if(g.mode!=='drive')return
-  const now=performance.now();if(now-this.last<35)return;this.last=now
-  const text=(id,str)=>{const n=$(id);if(n.textContent!==String(str))n.textContent=str}
-  const html=(id,str)=>{const n=$(id);if(n.lastMarkup!==str){n.lastMarkup=str;n.innerHTML=str}}
-  text('speed',String(Math.round(Math.abs(s.speed)*3.6)).padStart(3,'0'));text('gear',s.gear<0?'R':s.gear)
-  $('tach').firstChild.style.width=(s.rpm/81)+'%'
-  const point=r?.point||g.waypoint,d=point?g.distance(point):0
-  drawMap($('radar'),g)
-  html('place',ico('pin')+districts[district(s.x,s.z)])
-  html('climate',ico(g.weather?'cloud':g.sky.night>.5?'moon':'sun')+weather[g.weather]+' &nbsp; '+ico('clock')+pad(Math.floor(g.hour))+':'+pad(Math.floor(g.hour%1*60)))
-  const k=g.opt.keys
-  if(r){
-   const e=r.event
-   $('progress').innerHTML='<small>'+e.name+' · '+(r.rivals.length?'P'+r.position+'/4':e.target?r.score+' / '+e.target+' DRIFT':timer(Math.max(0,e.limit-r.time)))+'</small>'+timer(Math.max(0,r.time))+'<small>GATE '+r.next+'/'+(e.points.length-1)+' &nbsp; LAP '+r.lap+'/'+e.laps+'</small>'
-   text('count',r.time<0?Math.ceil(-r.time):r.time<.8?'GO':'')
+  move(d) {
+    const list = [...new Set(ui.querySelectorAll('nav button,section button:not(:disabled)'))]
+    if (!list.length) return
+    const b = list[(list.indexOf(ui.querySelector('.current')) + d + list.length) % list.length]
+    this.highlight(b)
+    b.focus()
   }
-  if(point){
-   const segment=r?.path[r.next-1],after=r?.path[r.next]
-   const turn=segment?.corner?segment.dx*after.dz-segment.dz*after.dx:0
-   const sign=turn>0?'RIGHT':'LEFT'
-   const needsBrake=turn&&s.speed>17&&d<(s.speed*s.speed-200)/(16-3*g.sky.wet)+21
-   const cue=turn?(needsBrake?'BRAKE · ':'')+sign:r&&r.next===r.path.length&&r.lap===r.event.laps?'FINISH':''
-   $('compass').classList.toggle('braking',!!needsBrake)
-   html('compass','<b>↑</b>'+Math.round(d)+' M'+(cue?' &nbsp; '+cue:''))
-   $('compass').firstChild.style.transform='rotate('+(Math.atan2(point[0]-s.x,s.z-point[1])-s.yaw)+'rad)'
-  }else html('compass','')
-  html('prompt',!r&&g.near>=0?key(k.interact)+' '+events[g.near].name:!r&&s.travel<110?key(k.gas)+' Drive &nbsp; '+key(k.camera)+' Camera &nbsp; '+key(k.guide)+' Controls':'')
- }
+  confirm() {
+    ;(
+      ui.querySelector('button:focus') ||
+      ui.querySelector('.current') ||
+      ui.querySelector('section button:not(:disabled)')
+    )?.click()
+  }
+  dismiss() {
+    clearTimeout(this.to)
+    $('toast').classList.remove('on')
+  }
+  note(txt) {
+    $('toast').textContent = txt
+    $('toast').classList.add('on')
+    clearTimeout(this.to)
+    this.to = setTimeout(() => $('toast').classList.remove('on'), 2300)
+  }
+  show() {
+    const g = this.g,
+      { mode: m, player: p, opt: o, race: r } = g,
+      k = o.keys
+    document.body.dataset.mode = m
+    hud.hidden = m !== 'drive'
+    ui.innerHTML = ''
+    this.last = 0
+    if (m === 'drive') {
+      hud.innerHTML =
+        '<div id="place"></div><div id="climate"></div><div id="progress"></div><div id="compass"></div><div id="count"></div><div id="mini"><canvas id="radar" width="384" height="384"></canvas><span>' +
+        key(k.map) +
+        ' MAP</span></div><div id="meter"><small>' +
+        g.s.spec.name +
+        '</small><div><b id="gear"></b><strong id="speed"></strong><i>KM/H</i></div><div id="tach"><em></em></div></div><div id="prompt"></div>'
+      return
+    }
+    if (m === 'tour') {
+      ui.innerHTML = '<footer>' + button('back', key(k.tour) + ' Exit city tour') + '</footer>'
+      return
+    }
+    if (m === 'home') {
+      ui.innerHTML =
+        '<header>' +
+        balance(p) +
+        iconButton('mute', o.volume ? 'Mute' : 'Enable sound', o.volume ? 'mute' : 'off') +
+        (document.fullscreenEnabled ? iconButton('full', 'Fullscreen') : '') +
+        '</header><div class="start">' +
+        logo +
+        menu([
+          ...(p.started ? [['drive', 'Continue']] : []),
+          ['new', 'New Game'],
+          ['free', 'Free Roam'],
+          ['events', 'Race Events'],
+          ['garage', 'Garage'],
+          ['settings', 'Settings'],
+          ['credits', 'Credits'],
+        ]) +
+        '</div><footer><div>' +
+        button('guide', key(k.guide) + ' Controls') +
+        button('tour', key(k.tour) + ' City tour') +
+        '</div>' +
+        button(
+          'garage',
+          '<span class="model"><small>' +
+            ico('garage') +
+            ' CURRENT VEHICLE</small>' +
+            g.s.spec.name +
+            '</span>' +
+            key(k.garage),
+          '',
+          'modelBtn',
+        ) +
+        '</footer>'
+    } else {
+      let body = ''
+      if (m === 'pause')
+        body =
+          title('Paused', r ? r.event.name : 'Free roam') +
+          menu([
+            ['drive', 'Resume'],
+            ['map', 'World Map'],
+            ...(!r
+              ? [
+                  ['garage', 'Garage'],
+                  ['events', 'Race Events'],
+                ]
+              : [['free', 'Leave Race']]),
+            ['settings', 'Settings'],
+            ['guide', 'Controls'],
+            ['home', 'Main Menu'],
+          ])
+      if (m === 'confirm')
+        body =
+          title('New game') +
+          '<p>This replaces the current garage, credits, discoveries and event records on this device.</p>' +
+          button('reset', 'Start new game', '', 'primary') +
+          button('back', 'Keep current save')
+      if (m === 'credits')
+        body =
+          title('Credits') +
+          '<p>SHUTO EDEN is an original procedural racing game. The city, vehicles, characters, weather and soundscape are built in your browser.</p>' +
+          row('Design and development', 'Codex') +
+          row('Rendering', 'Three.js') +
+          row('Typography', 'Orbitron · Barlow') +
+          row('Active renderer', g.backend) +
+          button('tour', 'Tour the city', '', 'primary')
+      if (m === 'results')
+        body =
+          title(
+            r.won
+              ? 'Victory'
+              : r.event.limit
+                ? 'Time up'
+                : r.event.target
+                  ? 'Target missed'
+                  : 'Race finished',
+            r.event.name,
+          ) +
+          row('Time', timer(r.time)) +
+          (r.rivals.length ? row('Position', r.position + ' / 4') : '') +
+          (r.event.target ? row('Drift', r.score + ' / ' + r.event.target) : '') +
+          row('Payout', '+' + fmt(r.reward) + ' CR') +
+          button('race', 'Retry', r.index, 'primary') +
+          button('events', 'Race events') +
+          button('free', 'Free roam')
+      if (m === 'garage') {
+        const i = g.preview,
+          c = tune(i, p.level[i]),
+          owned = p.owned.includes(i),
+          cost = (p.level[i] + 1) * 850
+        body =
+          title('Garage', 'Vehicle ' + pad(i + 1) + ' / 05') +
+          '<div class="choose">' +
+          button('preview', ico('left') + '<span>Previous</span>', -1) +
+          '<b>' +
+          c.name +
+          '</b>' +
+          button('preview', ico('right') + '<span>Next</span>', 1) +
+          '</div><small>' +
+          c.type +
+          ' &nbsp; / &nbsp; ' +
+          fmt(c.mass) +
+          ' KG</small>' +
+          stat('Top speed', c.top + ' km/h', c.top / 385) +
+          stat('Acceleration', c.acc.toFixed(1) + ' m/s²', c.acc / 16) +
+          stat('Grip', c.grip.toFixed(2) + ' g', c.grip / 1.7) +
+          stat('Braking', c.braking.toFixed(1) + ' m/s²', c.braking / 17) +
+          '<h4>Body paint</h4><div class="colors">' +
+          paint
+            .map((hex, j) =>
+              button(
+                'paint',
+                '<span style="background:' +
+                  hex +
+                  '" title="' +
+                  ['Pearl', 'Azure', 'Cherry', 'Amber', 'Lemon', 'Violet', 'Jade', 'Carbon'][j] +
+                  '"></span>',
+                hex,
+                p.colors[i] === hex ? 'swatch active' : 'swatch',
+                !owned,
+              ),
+            )
+            .join('') +
+          '</div>' +
+          button(
+            'select',
+            !owned ? 'Unlock · ' + fmt(c.cost) + ' CR' : p.index === i ? 'Equipped' : 'Equip vehicle',
+            '',
+            'primary',
+            (!owned && p.credits < c.cost) || p.index === i,
+          ) +
+          (owned
+            ? button(
+                'upgrade',
+                p.level[i] === 3
+                  ? 'Fully upgraded'
+                  : 'Stage ' + (p.level[i] + 1) + ' upgrade · ' + fmt(cost) + ' CR',
+                '',
+                'secondary',
+                p.level[i] === 3 || p.credits < cost,
+              )
+            : '')
+      }
+      if (m === 'events')
+        body =
+          title('Race events', p.wins.length + ' of 6 won') +
+          events
+            .map((e, i) => {
+              const locked = i > p.wins.length + 1,
+                best = p.best[i],
+                goal = e.target
+                  ? e.target + ' drift'
+                  : e.limit
+                    ? e.limit + ' s'
+                    : e.laps > 1
+                      ? e.laps + ' laps'
+                      : 'Finish first'
+              return button(
+                'race',
+                '<b>' +
+                  pad(i + 1) +
+                  '</b><div>' +
+                  e.name +
+                  '<small>' +
+                  e.type +
+                  ' · ' +
+                  goal +
+                  '</small></div><span>' +
+                  (locked ? 'Locked' : fmt(e.reward) + ' CR') +
+                  (best ? '<small>✓ ' + timer(best) + '</small>' : '') +
+                  '</span>',
+                i,
+                'event',
+                locked,
+              )
+            })
+            .join('') +
+          '<p>Win a new event to unlock the next route.</p>'
+      if (m === 'map')
+        body =
+          title('World map', p.found.length + ' / ' + landmarks.length + ' landmarks') +
+          '<canvas id="world" width="880" height="880"></canvas>' +
+          (r
+            ? '<p>' + r.event.name + ' · Checkpoint ' + r.next + '</p>'
+            : '<p>Click to set a waypoint. Pink numbers mark events.</p>' +
+              (g.waypoint ? button('clear', 'Clear waypoint') : '') +
+              button('events', 'Race events'))
+      if (m === 'guide')
+        body =
+          title('Controls') +
+          Object.entries(labels)
+            .map(([a, b]) =>
+              row(b, button('bind', g.binding === a ? 'Press a key' : keyName(k[a]), a, 'keybind')),
+            )
+            .join('') +
+          '<p>Click a binding to change it. Arrow keys also drive. Drag to look around. Brake to a stop and hold to reverse.</p><p>Gamepad · RT / LT pedals, left stick steering, A handbrake, B back, X interact, Y camera, LB recover, RB tour, View map, Start pause.</p>' +
+          button('bindings', 'Reset bindings', '', 'secondary')
+      if (m === 'settings') {
+        const select = (id, label, items, values) =>
+          row(
+            label,
+            '<select aria-label="' +
+              label +
+              '" name="' +
+              id +
+              '">' +
+              items
+                .map(
+                  (v, j) =>
+                    '<option value="' +
+                    (values?.[j] ?? j) +
+                    '" ' +
+                    (o[id] === (values?.[j] ?? j) ? 'selected' : '') +
+                    '>' +
+                    v +
+                    '</option>',
+                )
+                .join('') +
+              '</select>',
+          )
+        const range = (id, label, min, max, step) =>
+          row(
+            label,
+            '<input aria-label="' +
+              label +
+              '" type="range" name="' +
+              id +
+              '" min="' +
+              min +
+              '" max="' +
+              max +
+              '" step="' +
+              step +
+              '" value="' +
+              o[id] +
+              '"><output>' +
+              o[id] +
+              '</output>',
+          )
+        const check = (id, label) =>
+          row(
+            label,
+            '<input aria-label="' +
+              label +
+              '" type="checkbox" name="' +
+              id +
+              '" ' +
+              (o[id] ? 'checked' : '') +
+              '>',
+          )
+        body =
+          title('Settings', g.backend) +
+          select('quality', 'Graphics', ['Performance', 'Balanced', 'Cinematic']) +
+          select('resolution', 'Resolution', ['Window', '720p', '1080p', '1440p'], [0, 720, 1080, 1440]) +
+          range('scale', 'Render scale', 0.5, 1.5, 0.1) +
+          check('shadows', 'Shadow maps') +
+          check('reflections', 'Road reflections') +
+          range('volume', 'Volume', 0, 1, 0.01) +
+          range('mouse', 'Look sensitivity', 0.25, 2, 0.05) +
+          select('cam', 'Camera', cameraNames) +
+          range('fov', 'Field of view', 48, 86, 1) +
+          select('weather', 'Weather', ['Dynamic', ...weather], [-1, 0, 1, 2, 3, 4, 5]) +
+          select('hour', 'Time', ['Dynamic', 'Dawn', 'Noon', 'Sunset', 'Night'], [-1, 6, 12, 18, 21]) +
+          button('guide', 'Controls & bindings', '', 'secondary')
+      }
+      ui.innerHTML =
+        '<header>' +
+        balance(p) +
+        '</header><section>' +
+        body +
+        '</section>' +
+        (m === 'results' ? '' : '<footer>' + button('back', key('Esc') + ' Back') + '</footer>')
+      if (m === 'map') drawMap($('world'), g, true)
+    }
+    this.highlight(ui.querySelector(m === 'confirm' ? 'section [data-act=back]' : 'nav button'))
+    if (m === 'garage')
+      for (const b of ui.querySelectorAll('.swatch')) b.setAttribute('aria-label', b.firstChild.title)
+  }
+  update() {
+    const g = this.g,
+      { s, race: r } = g
+    if (g.mode !== 'drive') return
+    const now = performance.now()
+    if (now - this.last < 35) return
+    this.last = now
+    const text = (id, str) => {
+      const n = $(id)
+      if (n.textContent !== String(str)) n.textContent = str
+    }
+    const html = (id, str) => {
+      const n = $(id)
+      if (n.lastMarkup !== str) {
+        n.lastMarkup = str
+        n.innerHTML = str
+      }
+    }
+    text('speed', String(Math.round(Math.abs(s.speed) * 3.6)).padStart(3, '0'))
+    text('gear', s.gear < 0 ? 'R' : s.gear)
+    $('tach').firstChild.style.width = s.rpm / 81 + '%'
+    const point = r?.point || g.waypoint,
+      d = point ? g.distance(point) : 0
+    drawMap($('radar'), g)
+    html('place', ico('pin') + districts[district(s.x, s.z)])
+    html(
+      'climate',
+      ico(g.weather ? 'cloud' : g.sky.night > 0.5 ? 'moon' : 'sun') +
+        weather[g.weather] +
+        ' &nbsp; ' +
+        ico('clock') +
+        pad(Math.floor(g.hour)) +
+        ':' +
+        pad(Math.floor((g.hour % 1) * 60)),
+    )
+    const k = g.opt.keys
+    if (r) {
+      const e = r.event
+      $('progress').innerHTML =
+        '<small>' +
+        e.name +
+        ' · ' +
+        (r.rivals.length
+          ? 'P' + r.position + '/4'
+          : e.target
+            ? r.score + ' / ' + e.target + ' DRIFT'
+            : timer(Math.max(0, e.limit - r.time))) +
+        '</small>' +
+        timer(Math.max(0, r.time)) +
+        '<small>GATE ' +
+        r.next +
+        '/' +
+        (e.points.length - 1) +
+        ' &nbsp; LAP ' +
+        r.lap +
+        '/' +
+        e.laps +
+        '</small>'
+      text('count', r.time < 0 ? Math.ceil(-r.time) : r.time < 0.8 ? 'GO' : '')
+    }
+    if (point) {
+      const segment = r?.path[r.next - 1],
+        after = r?.path[r.next]
+      const turn = segment?.corner ? segment.dx * after.dz - segment.dz * after.dx : 0
+      const sign = turn > 0 ? 'RIGHT' : 'LEFT'
+      const needsBrake = turn && s.speed > 17 && d < (s.speed * s.speed - 200) / (16 - 3 * g.sky.wet) + 21
+      const cue = turn
+        ? (needsBrake ? 'BRAKE · ' : '') + sign
+        : r && r.next === r.path.length && r.lap === r.event.laps
+          ? 'FINISH'
+          : ''
+      $('compass').classList.toggle('braking', !!needsBrake)
+      html('compass', '<b>↑</b>' + Math.round(d) + ' M' + (cue ? ' &nbsp; ' + cue : ''))
+      $('compass').firstChild.style.transform =
+        'rotate(' + (Math.atan2(point[0] - s.x, s.z - point[1]) - s.yaw) + 'rad)'
+    } else html('compass', '')
+    html(
+      'prompt',
+      !r && g.near >= 0
+        ? key(k.interact) + ' ' + events[g.near].name
+        : !r && s.travel < 110
+          ? key(k.gas) + ' Drive &nbsp; ' + key(k.camera) + ' Camera &nbsp; ' + key(k.guide) + ' Controls'
+          : '',
+    )
+  }
 }
