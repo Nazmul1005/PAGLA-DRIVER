@@ -1,7 +1,8 @@
-[![SHUTO EDEN · Bangladesh — a blue Kairo S1 on a rain-soaked street in Dhaka](docs/showcase/bangladesh.jpg)](https://github.com/Nazmul1005/shuto-eden/raw/refs/heads/main/dist/SHUTO-EDEN.html)
+[![SHUTO EDEN · Bangladesh — a blue Kairo S1 on a rain-soaked street in Dhaka](docs/showcase/bangladesh.jpg)](https://nazmul1005.github.io/shuto-eden/)
 
 <p align="center">
-  <strong><a href="https://github.com/Nazmul1005/shuto-eden/raw/refs/heads/main/dist/SHUTO-EDEN.html">Download the game</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://nazmul1005.github.io/shuto-eden/">Play in browser</a></strong> &nbsp; · &nbsp;
+  <a href="https://github.com/Nazmul1005/shuto-eden/raw/refs/heads/main/dist/SHUTO-EDEN-source.zip">Download ZIP</a> &nbsp; · &nbsp;
   <a href="#eight-cities">Cities</a> &nbsp; · &nbsp;
   <a href="#garage">Garage</a> &nbsp; · &nbsp;
   <a href="#race-calendar">Races</a> &nbsp; · &nbsp;
@@ -19,7 +20,7 @@ This single-player arcade racer runs offline in one HTML file. Your browser gene
 
 ## First drive
 
-1. [Download SHUTO-EDEN.html](https://github.com/Nazmul1005/shuto-eden/raw/refs/heads/main/dist/SHUTO-EDEN.html) and open it in a desktop browser with graphics acceleration. From a checkout, open [index.html](index.html).
+1. [Play SHUTO EDEN](https://nazmul1005.github.io/shuto-eden/) in a desktop browser with graphics acceleration. For offline play, [download the ZIP](https://github.com/Nazmul1005/shuto-eden/raw/refs/heads/main/dist/SHUTO-EDEN-source.zip), extract it, and open `dist/SHUTO-EDEN.html`.
 2. Press <kbd>W</kbd> to drive. At the starting point, press <kbd>E</kbd> to enter **Dhaka Sprint**. Wait for the countdown and take the cyan gates in order.
 3. Watch for the red brake cue. Slow to about **45 km/h** before the first right turn, then ease off the brake as you steer. Press <kbd>R</kbd> to recover at the previous gate and repair damage. The clock keeps ticking.
 
@@ -119,7 +120,7 @@ If WebGPU initialization fails, the game attempts WebGL2. On graphics device los
 <details>
 <summary>Open the first edition’s night race, skyline and district tour</summary>
 
-The car portraits above and the following captures come from the [original SHUTO EDEN build](https://github.com/Nazmul1005/shuto-eden/raw/b84c467326b273e106972e7f6e54dc6f6429fe19/dist/SHUTO-EDEN.html). Download that edition to drive Neon Downtown and Eden Forest.
+The car portraits above and the following captures come from the [original SHUTO EDEN build](https://github.com/Nazmul1005/shuto-eden/raw/b84c467326b273e106972e7f6e54dc6f6429fe19/dist/SHUTO-EDEN-source.zip). Extract that ZIP and open `dist/SHUTO-EDEN.html` to drive Neon Downtown and Eden Forest.
 
 ![Original SHUTO EDEN title above the shopping street](docs/showcase/shuto-eden.jpg)
 
