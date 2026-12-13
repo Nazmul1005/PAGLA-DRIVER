@@ -1,4 +1,4 @@
-import {cars,tune} from '../vehicles/Cars.js'
+import {tune} from '../vehicles/Cars.js'
 import {events} from '../gameplay/Race.js'
 import {district,districts} from '../world/Layout.js'
 import {landmarks} from '../gameplay/Save.js'
@@ -46,6 +46,7 @@ export class Interface{
  highlight(b){ui.querySelector('.current')?.classList.remove('current');b?.classList.add('current')}
  move(d){const list=[...ui.querySelectorAll('nav button,section button:not(:disabled)')];if(!list.length)return;const b=list[(list.indexOf(ui.querySelector('.current'))+d+list.length)%list.length];this.highlight(b);b.focus()}
  confirm(){(ui.querySelector('button:focus')||ui.querySelector('.current')||ui.querySelector('section button:not(:disabled)'))?.click()}
+ dismiss(){clearTimeout(this.to);$('toast').classList.remove('on')}
  note(txt){$('toast').textContent=txt;$('toast').classList.add('on');clearTimeout(this.to);this.to=setTimeout(()=>$('toast').classList.remove('on'),2300)}
  show(){
   const g=this.g,{mode:m,player:p,opt:o,race:r}=g,k=o.keys
@@ -88,22 +89,30 @@ export class Interface{
   const g=this.g,{s,race:r,player:p}=g
   if(g.mode!=='drive')return
   const now=performance.now();if(now-this.last<35)return;this.last=now
-  const text=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str}
+  const text=(id,str)=>{const n=$(id);if(n.textContent!==String(str))n.textContent=str}
+  const html=(id,str)=>{const n=$(id);if(n.lastMarkup!==str){n.lastMarkup=str;n.innerHTML=str}}
   text('speed',String(Math.round(Math.abs(s.speed)*3.6)).padStart(3,'0'));text('gear',s.gear<0?'R':s.gear)
   $('tach').firstChild.style.width=(s.rpm/81)+'%'
   const point=r?.point||g.waypoint,d=point?g.distance(point):0
   drawMap($('radar'),g)
-  $('place').innerHTML=ico('pin')+districts[district(s.x,s.z)]
-  $('climate').innerHTML=ico(g.weather?'cloud':g.sky.night>.5?'moon':'sun')+weather[g.weather]+' &nbsp; '+ico('clock')+pad(Math.floor(g.hour))+':'+pad(Math.floor(g.hour%1*60))
+  html('place',ico('pin')+districts[district(s.x,s.z)])
+  html('climate',ico(g.weather?'cloud':g.sky.night>.5?'moon':'sun')+weather[g.weather]+' &nbsp; '+ico('clock')+pad(Math.floor(g.hour))+':'+pad(Math.floor(g.hour%1*60)))
   const k=g.opt.keys
   if(r){
    const e=r.event
    $('progress').innerHTML='<small>'+e.name+' · '+(r.rivals.length?'P'+r.position+'/4':e.target?r.score+' / '+e.target+' DRIFT':timer(Math.max(0,e.limit-r.time)))+'</small>'+timer(Math.max(0,r.time))+'<small>GATE '+r.next+'/'+(e.points.length-1)+' &nbsp; LAP '+r.lap+'/'+e.laps+'</small>'
    text('count',r.time<0?Math.ceil(-r.time):r.time<.8?'GO':'')
   }
-  if(point){const turn=r&&r.path[r.next-1].corner?r.path[r.next-1].dx*r.path[r.next].dz-r.path[r.next-1].dz*r.path[r.next].dx:0
-   $('compass').innerHTML='<b style="transform:rotate('+(Math.atan2(point[0]-s.x,s.z-point[1])-s.yaw)+'rad)">↑</b>'+Math.round(d)+' M'+(turn?' &nbsp; '+(turn>0?'RIGHT':'LEFT'):'')
-  }else text('compass','')
-  $('prompt').innerHTML=!r&&g.near>=0?key(k.interact)+' '+events[g.near].name:!r&&s.travel<110?key(k.gas)+' Drive &nbsp; '+key(k.camera)+' Camera &nbsp; '+key(k.guide)+' Controls':''
+  if(point){
+   const segment=r?.path[r.next-1],after=r?.path[r.next]
+   const turn=segment?.corner?segment.dx*after.dz-segment.dz*after.dx:0
+   const sign=turn>0?'RIGHT':'LEFT'
+   const needsBrake=turn&&s.speed>17&&d<(s.speed*s.speed-200)/(16-3*g.sky.wet)+21
+   const cue=turn?(needsBrake?'BRAKE · ':'')+sign:r&&r.next===r.path.length&&r.lap===r.event.laps?'FINISH':''
+   $('compass').classList.toggle('braking',!!needsBrake)
+   html('compass','<b>↑</b>'+Math.round(d)+' M'+(cue?' &nbsp; '+cue:''))
+   $('compass').firstChild.style.transform='rotate('+(Math.atan2(point[0]-s.x,s.z-point[1])-s.yaw)+'rad)'
+  }else html('compass','')
+  html('prompt',!r&&g.near>=0?key(k.interact)+' '+events[g.near].name:!r&&s.travel<110?key(k.gas)+' Drive &nbsp; '+key(k.camera)+' Camera &nbsp; '+key(k.guide)+' Controls':'')
  }
 }

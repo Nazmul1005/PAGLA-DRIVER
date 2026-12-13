@@ -12,7 +12,7 @@ export class Input{
    if(g.binding){e.preventDefault();g.remap(e.code);return}
    if(e.target.matches('input,select')&&e.code!=='Escape')return
    const key=Object.keys(g.opt.keys).find(k=>g.opt.keys[k]===e.code)||arrows[e.code]
-   if(!key&&e.code!=='Enter')return
+   if(!key&&e.code!=='Enter'&&e.code!=='Escape')return
    e.preventDefault();this.keys.add(e.code)
    g.action(key,e.code)
   })
@@ -23,7 +23,7 @@ export class Input{
   addEventListener('pointermove',e=>{if(g.rig.drag)g.rig.look+=e.movementX*.005*g.opt.mouse})
  }
  poll(){
-  const g=this.g,k=g.opt.keys,p=navigator.getGamepads?.()[0],axis=p?.axes[0]||0
+  const g=this.g,k=g.opt.keys,p=availablePad(),axis=p?.axes[0]||0
   const down=(a,b)=>this.keys.has(k[a])||this.keys.has(b)
   this.gas=down('gas','ArrowUp')?1:p?.buttons[7]?.value||0
   this.stop=down('stop','ArrowDown')?1:p?.buttons[6]?.value||0
@@ -31,5 +31,9 @@ export class Input{
   this.hand=this.keys.has(k.hand)||!!p?.buttons[0]?.pressed
   if(p)for(const [i,a] of pad){const v=p.buttons[i]?.pressed;if(v&&!this.held[i])g.action(a);this.held[i]=v}
  }
+}
+// Some embedded browsers restrict the Gamepad API even when the method exists.
+function availablePad(){
+ try{const pads=navigator.getGamepads?.();if(pads)for(const p of pads)if(p)return p}catch{}
 }
 const pad=[[0,'enter'],[1,'pause'],[2,'interact'],[3,'camera'],[4,'recover'],[5,'tour'],[8,'map'],[9,'pause'],[12,'up'],[13,'down']]

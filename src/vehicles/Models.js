@@ -315,7 +315,7 @@ export function createCar(index=0, paintHex=0xf2f6ff) {
     flame.visible=flame.opacity>0
     glass.opacity=cockpit ? .025 : .64
     driver(s,cockpit)
-    eye.set(-.399,Math.min(1.11,roof-.14),.241).applyQuaternion(body.quaternion).add(body.position)
+    eye.set(-.399,Math.min(1.11,roof-.14)-.016,.292).applyQuaternion(body.quaternion).add(body.position)
   }
   update({},0)
   return {root,eye,update,setPaint(hex){paint.color.set(hex)}}

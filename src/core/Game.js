@@ -1,7 +1,7 @@
 import {Physics,step} from '../vehicles/Physics.js'
 import {tune,cars} from '../vehicles/Cars.js'
 import {grid,gap,clamp} from '../world/Layout.js'
-import {load,profile,save,landmarks,settings} from '../gameplay/Save.js'
+import {load,profile,save,landmarks} from '../gameplay/Save.js'
 import {events,Race} from '../gameplay/Race.js'
 import {Sound} from '../audio/Audio.js'
 import {Rig,cameraNames} from './Camera.js'
@@ -27,7 +27,7 @@ export class Game{
   if(['drive','home','pause','results'].includes(mode))this.stack=[]
   else if(!back&&mode!==this.mode)this.stack.push(this.mode)
   if(mode==='garage')this.preview=this.player.index
-  this.mode=mode;this.rig.fresh=true;this.rig.look=0;this.binding=null;this.ui.show()
+  this.mode=mode;this.ui.dismiss();this.rig.fresh=true;this.rig.look=0;this.binding=null;this.ui.show()
  }
  back(){if(this.mode==='results')return this.do('free');this.show(this.stack.pop()||'drive',true)}
  action(k,code){
@@ -52,6 +52,7 @@ export class Game{
   if(code==='Escape'){this.binding=null;this.ui.show();return}
   if(!/^(Key[A-Z]|Digit[0-9]|Space|Shift(Left|Right))$/.test(code)){this.ui.note('Use a letter, number, Space or Shift');return}
   const keys=this.opt.keys,other=Object.keys(keys).find(k=>keys[k]===code)
+  if(other&&keys[this.binding]==='Escape'){this.ui.note('Choose an unused key for pause');return}
   if(other)keys[other]=keys[this.binding];keys[this.binding]=code;this.binding=null;this.persist();this.ui.show()
  }
  recover(){
@@ -81,7 +82,7 @@ export class Game{
    case 'bind':this.binding=n;this.ui.show();break
    case 'bindings':this.opt.keys={...defaults};this.persist();this.ui.show();break
    case 'clear':this.waypoint=null;this.ui.show();break
-   case 'mute':this.opt.volume=this.opt.volume?0:.48;this.persist();this.ui.show();break
+   case 'mute':if(this.opt.volume){this.opt.previousVolume=this.opt.volume;this.opt.volume=0}else this.opt.volume=this.opt.previousVolume||.48;this.persist();this.ui.show();break
    case 'full':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>this.ui.note('Fullscreen unavailable'));break
    default:this.show(command)
   }

@@ -14,8 +14,8 @@ const params=new URLSearchParams(location.search),boot=document.getElementById('
 const parked={x:4,z:80,speed:0,steer:0,throttle:0,brake:0,yaw:0,rpm:850,heave:0,roll:0,pitch:0}
 async function init(){
  const g=new Game(),world=g.world=new Obstacles(),scene=g.scene=new T.Scene(),camera=g.camera=new T.PerspectiveCamera(60,1,.039,1060)
- const city=new City(scene,world.add),roads=new Roads(scene,world.add),life=g.life=new Life(scene),sky=g.sky=new Sky(scene,()=>g.sound.thunder())
- const fx=new Effects(scene),markers=new Markers(scene),garage=new Map()
+ const city=new City(scene,world.add),roads=new Roads(scene,world.add),life=g.life=new Life(scene,world.add),sky=g.sky=new Sky(scene,()=>g.sound.thunder())
+ const fx=g.fx=new Effects(scene),markers=new Markers(scene),garage=new Map()
  if(params.has('debug'))window.eden=g
  let renderer,adaptive=1,sample=0,secs=0,prev=performance.now(),changing=false,safe=false
  function resize(){
@@ -53,7 +53,7 @@ async function init(){
   car.setPaint(player.colors[index]);pose(car.root,actor);car.update(actor,motion,!home&&opt.cam===2)
   rig.update(camera,world,actor,car,home&&mode!=='garage'?'home':mode,opt,dt,g.time)
   const {x,z}=tour?camera.position:actor
-  sky.update(home&&opt.weather===-1?0:dt,g.time,actor,camera,g.weather,g.hour,q)
+  sky.update(home&&opt.weather===-1&&g.clock===0?0:dt,g.time,actor,camera,g.weather,g.hour,q)
   fx.lights(actor,sky,g.hour);city.update(x,z,g.time,sky.night,q)
   roads.update(x,z,g.time,sky.wet,opt.reflections&&!safe&&(adaptive>.64||home)&&!tour)
   life.update(x,z,g.time,sky.night,q,!g.race);markers.update(g.race,motion,!home&&!tour)

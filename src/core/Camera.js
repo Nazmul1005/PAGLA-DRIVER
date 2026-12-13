@@ -15,10 +15,10 @@ export class Rig{
   const fast=Math.min(Math.abs(speed)/75,1),i=opt.cam,wide=cam.aspect
   let f=opt.fov+fast*12
   if(mode==='home'||mode==='garage'){
-   const garage=mode==='garage',angle=(garage?time*.2+this.look:.64+.027*sin(time*.31)),distance=(garage?8.4:8.1)*Math.max(1,1.68/wide)
+   const garage=mode==='garage',angle=(garage?time*.2+this.look:.64+.027*sin(time*.31)),distance=(garage?9.3:8.1)*Math.max(1,1.68/wide)
    const tx=sin(angle),tz=cos(angle)
    pos.set(4-tx*distance,garage?1.78:1.26+.06*cos(time*.31),80+tz*distance)
-   const offset=distance*(garage?.134:.1)*wide
+   const offset=distance*(garage?.116:.1)*wide
    aim.set(4-tz*offset,garage?1.1:1.43,80-tx*offset);f=36
   }else if(mode==='tour'){
    const stop=Math.floor(this.elapsed/10)%5,t=this.elapsed%10
@@ -27,7 +27,7 @@ export class Rig{
    pos.set(u+d*t*32,h+4*cos(t*.4),v-e*t*32);aim.set(pos.x+d*80+e*10*sin(t*.5),h*.45,pos.z-e*80+d*10*sin(t*.5));f=68;this.elapsed+=dt
   }else if(i===2||i===3){
    pos.copy(i===2?car.eye:probe.set(0,1.02,-1.39)).applyQuaternion(car.root.quaternion).add(car.root.position)
-   aim.set(pos.x+sin(yaw+this.look),pos.y+car.root.rotation.x-(i===2?.082:.054),pos.z-cos(yaw+this.look));f+=i===2?10:3
+   aim.set(pos.x+sin(yaw+this.look),pos.y+car.root.rotation.x-(i===2?.13:.054),pos.z-cos(yaw+this.look));f+=i===2?15:3
   }else{
    const follow=yaw+(speed< -1?PI:0)
    this.yaw=this.fresh?follow:this.yaw+atan2(sin(follow-this.yaw),cos(follow-this.yaw))*(1-Math.exp(-dt*7))

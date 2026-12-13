@@ -64,7 +64,7 @@ const faces=[0x945e49,0xc9805f,0xf4c197,0x724233]
 const joint=new T.Matrix4(),tip=new T.Matrix4(),hinge=new T.Matrix4()
 
 export class Life {
-  constructor(scene) {
+  constructor(scene,solid) {
     const paint=new T.MeshStandardMaterial({roughness:.38,metalness:.32})
     this.lights=new T.MeshBasicMaterial({toneMapped:false})
     const box=new T.BoxGeometry(), shell=shellGeometry()
@@ -83,6 +83,7 @@ export class Life {
     for(let i=-1560;i<1600;i+=80) {
       this.rail.put(steel,i,14,0,2.5,1,28)
       for(const s of sides) {
+        solid?.(i,-320+13.5*s,1.8,1.25,14)
         this.rail.put(steel,i,7,13.5*s,1.8,14,1.25)
         this.rail.put(steel,i,12.25,11.7*s,1.3,5,.85,s*.78)
       }

@@ -96,6 +96,9 @@ output{min-width:2.2em;text-align:right}
 #progress small:last-child{color:white}
 #compass,#count,#prompt,#toast{left:50%;transform:translateX(-50%);font-weight:800;white-space:nowrap}
 #compass{color:var(--blue);letter-spacing:.035em;padding:.48em 1.1em}
+#compass.braking{color:white;background:#b50f43ef;border-color:#ff6688}
+[data-mode=settings] .row{min-height:2.25em}
+[data-mode=settings] section{padding-top:1.18em;padding-bottom:1.18em}
 #compass b{font:800 1.32em/1 sans-serif;color:white}
 #count{top:22%;font:italic 800 7em Cond;text-shadow:0 3px 24px #02d6ff8c}
 #prompt{bottom:0}

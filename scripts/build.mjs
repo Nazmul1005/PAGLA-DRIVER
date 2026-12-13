@@ -1,10 +1,11 @@
+import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 const read=path=>readFileSync(path,'utf8')
 const {outputFiles:[js]}=await build({entryPoints:['src/main.js'],bundle:true,write:false,legalComments:'inline',minify:true,format:'iife',target:'es2022',plugins:[{name:'three',setup(b){
  // Stay below 16 KiB uniform blocks on WebGL2. Three uses attributes above this cutoff.
  b.onLoad({filter:/three[.]webgpu[.]js$/},({path})=>({contents:read(path).replace('if ( count <= 1000 )','if ( count <= 255 )')}))
- b.onResolve({filter:/^three$/},()=>({path:import.meta.resolve('three/webgpu').slice(7)}))}}]})
+ b.onResolve({filter:/^three$/},()=>({path:fileURLToPath(import.meta.resolve('three/webgpu'))}))}}]})
 let css=read('src/ui/game.css')
 for(const [name,font,weight,style] of [['Display','orbitron',900,'normal'],['Cond','barlow-condensed',800,'italic'],['Body','barlow',600,'normal'],['Body','barlow',800,'normal']]){
  const url='node_modules/@fontsource/'+font+'/files/'+font+'-latin-'+weight+'-'+style+'.woff2'
