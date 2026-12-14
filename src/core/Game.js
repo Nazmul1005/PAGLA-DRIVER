@@ -347,11 +347,12 @@ export class Game {
     const r = this.race,
       s = this.s,
       p = this.player
-    if (!r || r.time >= 0) s.tick(this.input, this.world, r ? r.rivals : this.life.traffic, this.sky.wet)
+    // Traffic and the player must share a clock even between rendered frames.
+    this.time += step
     if (r) {
       const before = Math.ceil(-r.time),
         gate = r.next
-      r.tick(s, step)
+      r.tick(s, step, this.input, this.world, this.sky.wet)
       if (before > 0 && before !== Math.ceil(-r.time)) this.sound.beep(before === 1 ? 960 : 620)
       if (gate !== r.next) this.sound.beep(780)
       if (r.finished) {
@@ -364,6 +365,8 @@ export class Game {
         this.persist()
       }
     } else {
+      this.life.tickTraffic(s, this.time)
+      s.tick(this.input, this.world, this.life.traffic, this.sky.wet)
       this.timer += step
       if (this.timer > 4) {
         this.timer = 0

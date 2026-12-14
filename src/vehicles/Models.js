@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { halfLength, halfWidth } from './Contacts.js'
 
 const PI = Math.PI,
   V = T.Vector3,
@@ -164,7 +165,9 @@ function damageModel(body) {
           const dent = side * unit((Math.abs(x)-0.61)/0.36) * unit(1.26-Math.abs(z)*0.45)
           const fold = Math.sin(z * 18 + x * 3) * Math.sin(y * 8 + z)
           position.array[i] = x * (1 - dent * (0.18 + fold * 0.055))
-          position.array[i+1] = y + crush * (0.062 * fold + (y - 0.38) * (1-edge) * 1.45) + dent * fold * 0.051
+          const buckled = y + crush * (0.062 * fold + (y - 0.38) * (1-edge) * 1.45) + dent * fold * 0.051
+          // Animated cabin pieces use local coordinates centered on their joints.
+          position.array[i+1] = Math.max(Math.min(y, 0.055), buckled)
           position.array[i+2] = z - Math.sign(z) * crush * (0.35 + 0.051 * fold)
         }
         geometry.computeVertexNormals()
@@ -534,8 +537,12 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
   function update(s, dt, cockpit = false) {
     deform(s)
     particles(s)
-    body.position.y = s.heave || 0
-    body.rotation.set(s.pitch || 0, 0, s.roll || 0)
+    // Limit suspension travel at the lowest corner, keeping the wheels planted.
+    body.position.y = Math.max(-0.05, s.heave || 0)
+    const pitch = s.pitch || 0, roll = s.roll || 0
+    const clearance = 0.06 + body.position.y
+    const tilt = clearance / Math.max(clearance, halfLength * Math.abs(pitch) + halfWidth * Math.abs(roll))
+    body.rotation.set(pitch * tilt, 0, roll * tilt)
     const t = Math.tan(s.steer || 0)
     for (const wheel of wheels) {
       if (wheel.front) wheel.axle.rotation.y = -Math.atan(t / (1 - (wheel.side * track * t) / (2 * base)))

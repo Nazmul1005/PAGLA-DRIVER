@@ -17,6 +17,7 @@ export class Physics {
       side: 0,
       omega: 0,
       steer: 0,
+      steerRate: 0,
       roll: 0,
       pitch: 0,
       heave: 0,
@@ -25,6 +26,8 @@ export class Physics {
       gear: 1,
       shift: 0,
       brake: 0,
+      reverseHold: 0,
+      reversing: false,
       throttle: 0,
       slip: 0,
       impact: 0,
@@ -52,10 +55,21 @@ export class Physics {
       mu = c.grip * road * (1 - 0.21 * wet)
     const hand = input.hand,
       target = input.turn * (0.53 / (1 + 0.00195 * u * u))
-    this.steer += clamp(target - this.steer, -1.55 * dt, 1.55 * dt) * (1 - 0.36 * Math.min(1, V / 40))
-    const pedal = input.gas - input.stop
-    this.brake = Math.max(hand ? 1 : 0, sign * pedal < 0 && V > 0.2 ? Math.abs(pedal) : 0)
-    this.throttle = sign * pedal < 0 && V > 0.2 ? 0 : Math.abs(pedal)
+    // Ease into lock and back through center. Limit wheel speed on large inputs.
+    const rate = 1.7 * (1 - 0.36 * Math.min(1, V / 40))
+    const desiredRate = clamp(16 * (target - this.steer), -rate, rate)
+    this.steerRate += (desiredRate - this.steerRate) * (1 - Math.exp(-64 * dt))
+    this.steer += this.steerRate * dt
+
+    // Brake wins over gas. A short stop separates braking from deliberate reverse.
+    const reverseRequest = input.stop > 0 && !input.gas && !hand
+    this.reverseHold = reverseRequest && V < 0.1 ? this.reverseHold + dt : 0
+    this.reversing = this.reverseHold >= 0.25 || (this.reversing && u < -0.1)
+    const pedal = input.stop ? -input.stop : input.gas
+    const braking = input.stop ? !(reverseRequest && this.reversing) : u < -0.1 && input.gas > 0
+    const pressure = braking ? Math.abs(pedal) : 0
+    this.brake = hand ? 1 : this.brake + clamp(pressure - this.brake, -20 * dt, 12 * dt)
+    this.throttle = braking ? 0 : Math.abs(pedal)
     const ratio = V / limit,
       gear = u < -0.3 ? -1 : Math.min(6, 1 + Math.floor(ratio * 6)),
       red = gear < 0 ? 13 : (limit * gear) / 6
@@ -93,6 +107,7 @@ export class Physics {
     const slope = (height(this.x + sa, this.z - ca) - height(this.x - sa, this.z + ca)) / 2
     this.ax = fx - 9.81 * slope
     this.speed = clamp(u + dt * (this.ax + v * r), -13, limit)
+    if ((braking || hand) && !this.throttle && Math.abs(this.speed) < 0.1) this.speed = 0
     this.slip = clamp(
       (Math.abs(rear) - 0.085) * 2.4 +
         (hand ? 0.45 : 0) +

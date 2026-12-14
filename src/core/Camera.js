@@ -1,10 +1,24 @@
 import * as T from 'three'
 import { height, parking, tunnel } from '../world/Layout.js'
+import { halfLength, halfWidth } from '../vehicles/Contacts.js'
 const { sin, cos, PI, atan2 } = Math
 const aim = new T.Vector3(),
   pos = new T.Vector3(),
   probe = new T.Vector3()
 export const cameraNames = ['Chase', 'Close chase', 'Cockpit', 'Hood', 'Cinematic']
+function vehicleBlocksView(point, vehicles) {
+  for (const v of vehicles) {
+    const dx = point.x - v.x, dz = point.z - v.z
+    if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue
+    const c = cos(v.yaw), s = sin(v.yaw)
+    const w = v.width ? v.width / 2 : halfWidth
+    const l = v.length ? v.length / 2 : halfLength
+    if (Math.abs(dx * c + dz * s) > w + 0.2 || Math.abs(dz * c - dx * s) > l + 0.2) continue
+    const roof = v.kind === 'bus' ? 3.3 : v.kind === 'rickshaw' || v.kind === 'cng' ? 2 : 1.55
+    if (point.y < height(v.x, v.z) + roof + 0.15) return true
+  }
+  return false
+}
 export function pose(root, s) {
   const { x, z, yaw } = s,
     a = sin(yaw),
@@ -23,7 +37,8 @@ export class Rig {
   drag = false
   fresh = true
   elapsed = 0
-  update(cam, world, s, car, mode, opt, dt, time) {
+  reach = 1
+  update(cam, world, s, car, mode, opt, dt, time, vehicles = []) {
     const { x, z, speed, yaw } = s,
       y = height(x, z),
       a = sin(yaw),
@@ -71,7 +86,8 @@ export class Rig {
       )
       f += i === 2 ? 15 : 3
     } else {
-      const follow = yaw + (speed < -1 && !s.impact ? PI : 0)
+      // Recoil can send the car backwards without the driver selecting reverse.
+      const follow = yaw + (s.reversing && speed < -1 ? PI : 0)
       this.yaw = this.fresh
         ? follow
         : this.yaw + atan2(sin(follow - this.yaw), cos(follow - this.yaw)) * (1 - Math.exp(-dt * 7))
@@ -81,13 +97,21 @@ export class Rig {
       const up = orbit ? 1.8 + 1.1 * cos(time * 0.87) : i === 1 ? 1.68 : 2.36
       aim.set(x + sin(this.yaw) * 3, y + 1.07 + car.root.rotation.x * 3, z - cos(this.yaw) * 3)
       pos.set(x - sin(theta) * d, y + up - car.root.rotation.x * d * 0.7 + s.heave, z + cos(theta) * d)
+      // Pull in before crossing a wall or a following vehicle. Ease back out
+      // when the view clears so passing traffic cannot snap the camera away.
+      let reach = 1
       for (let k = 1; k <= 20; k++) {
         const u = k / 20
         probe.set(x, y + 1, z).lerp(pos, u)
-        if (world.blocked(probe.x, probe.y, probe.z)) {
-          pos.lerpVectors(probe.set(x, y + 1, z), pos, Math.max(0.28, u - 0.064))
+        if (world.blocked(probe.x, probe.y, probe.z) || vehicleBlocksView(probe, vehicles)) {
+          reach = Math.max(0, u - 0.064)
           break
         }
+      }
+      this.reach = this.fresh || reach < this.reach ? reach : reach + (this.reach - reach) * Math.exp(-6 * dt)
+      if (this.reach < 1) {
+        pos.lerpVectors(probe.set(x, Math.max(pos.y, y + 2.3), z), pos, this.reach)
+        aim.lerpVectors(probe.set(x, y + 0.65, z), aim, this.reach)
       }
       pos.y = Math.max(pos.y, height(pos.x, pos.z) + 0.4)
       if (parking(x, z) || tunnel(x, z)) pos.y = Math.min(pos.y, y + 3.7)

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Box3, PerspectiveCamera } from 'three'
+import { pose, Rig } from '../src/core/Camera.js'
 import { Physics, step } from '../src/vehicles/Physics.js'
 import { createCar } from '../src/vehicles/Models.js'
 import { Obstacles } from '../src/world/Layout.js'
@@ -25,6 +27,38 @@ test('Centered crashes decelerate without yaw, discriminate front/rear and spare
   assert(reverse.panels.rear > 0 && reverse.panels.front === 0)
   assert(hard.damage > reverse.damage)
   assert(hard.z > 2.22)
+})
+
+test('The chase camera ignores crash recoil and turns for deliberate reverse', () => {
+  const s = strike(35), world = new Obstacles(), rig = new Rig(), camera = new PerspectiveCamera()
+  const car = { root: { rotation: { x: 0 } } }
+  for (const stop of [0, 1]) {
+    for (let i = 0; i < 240; i++) {
+      s.tick({ ...coast, stop }, world)
+      rig.update(camera, world, s, car, 'drive', { cam: 0, fov: 60 }, step, i * step)
+    }
+    assert(s.speed < -1 && s.impact === 0)
+    assert(stop ? camera.position.z < s.z : camera.position.z > s.z)
+  }
+})
+
+test('Chase cameras stay clear of a stopped bus and ease back as it leaves', () => {
+  const s = new Physics(), world = new Obstacles(), camera = new PerspectiveCamera()
+  const bus = { kind: 'bus', x: s.x, z: s.z + 9.12, width: 2.6, length: 10.56, yaw: Math.PI }
+  const car = { root: { rotation: { x: 0 } } }
+  for (const cam of [0, 1]) {
+    const rig = new Rig()
+    const frame = (traffic) => rig.update(camera, world, s, car, 'drive', { cam, fov: 60 }, step, 0, traffic)
+    frame([])
+    const far = camera.position.z
+    frame([bus])
+    const near = camera.position.z
+    assert(near > s.z + 2.34 && near < bus.z - bus.length / 2)
+    frame([])
+    assert(camera.position.z > near && camera.position.z < far)
+    for (let i = 0; i < 180; i++) frame([])
+    assert(Math.abs(camera.position.z - far) < 0.01)
+  }
 })
 
 test('Mirrored corner impacts spin in opposite directions and dent the struck side', () => {
@@ -88,6 +122,11 @@ test('Crash damage reduces acceleration. Recovery restores bodywork, normals, po
   const snapshot = () => body.map(({ geometry: { attributes } }) => [attributes.position.array.slice(), attributes.normal.array.slice()])
   const originalShape = snapshot()
   car.update(s, step)
+  pose(car.root, s)
+  car.root.updateMatrixWorld(true)
+  const bounds = new Box3()
+  for (const mesh of body) if (!mesh.material.transparent) bounds.expandByObject(mesh, true)
+  assert(bounds.min.y > 0, 'lower bodywork clipped through the road on impact')
   assert(car.eye.x > 0)
   assert(!originalShape.every(([rest], index) => rest.every((v, i) => v === body[index].geometry.attributes.position.array[i])))
   const sparks = car.root.children.find((mesh) => mesh.isInstancedMesh)

@@ -133,7 +133,7 @@ async function init() {
       drive = mode === 'drive',
       tour = mode === 'tour'
     const motion = home || tour || drive ? dt : 0
-    g.time += motion
+    if (!drive) g.time += motion
     if (tour || drive) g.clock += dt
     g.weather = opt.weather === -1 ? [0, 1, 2, 3, 4, 5][Math.floor(g.clock / 82) % 6] : opt.weather
     g.hour = opt.hour === -1 ? (15.5 + g.clock / 38) % 24 : opt.hour
@@ -151,7 +151,8 @@ async function init() {
     car.setPaint(player.colors[index])
     pose(car.root, actor)
     car.update(actor, motion, !home && opt.cam === 2)
-    rig.update(camera, world, actor, car, home && mode !== 'garage' ? 'home' : mode, opt, dt, g.time)
+    const vehicles = g.race ? g.race.rivals : life.traffic
+    rig.update(camera, world, actor, car, home && mode !== 'garage' ? 'home' : mode, opt, dt, g.time, vehicles)
     const { x, z } = tour ? camera.position : actor
     sky.update(
       home && opt.weather === -1 && g.clock === 0 ? 0 : dt,

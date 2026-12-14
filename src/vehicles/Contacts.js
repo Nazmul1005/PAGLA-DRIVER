@@ -1,6 +1,8 @@
 import { clamp } from '../world/Layout.js'
 
-const width = 0.99, length = 2.22 // Half-extents in meters
+// Half-extents in meters including the low front splitter and rear diffuser.
+const width = 1.04, length = 2.34, radius = Math.hypot(width, length)
+export { width as halfWidth, length as halfLength }
 const edge = (u) => Math.abs(u) < 0.025 ? 0 : Math.sign(u)
 
 // Check a recovered or returning car’s projected footprint against
@@ -16,7 +18,7 @@ export function recoveryClear(x, z, yaw, world, traffic) {
     const vx = t.vx || 0, vz = t.vz || 0
     const heading = t.yaw ?? Math.atan2(vx, -vz)
     const c = Math.abs(Math.cos(heading)), d = Math.abs(Math.sin(heading))
-    const tw = (t.width || 2) / 2, tl = (t.length || 4.45) / 2
+    const tw = (t.width ?? 2 * width) / 2, tl = (t.length ?? 2 * length) / 2
     const dx = w + c * tw + d * tl, dz = l + d * tw + c * tl
     if (x + dx >= t.x + Math.min(0, vx) && x - dx <= t.x + Math.max(0, vx) &&
         z + dz >= t.z + Math.min(0, vz) && z - dz <= t.z + Math.max(0, vz)) return false
@@ -103,13 +105,13 @@ export function resolveContacts(s, world, traffic, inertia, dt) {
   if (s.collision) s.collision.age += dt
   const a = Math.cos(s.yaw), b = Math.sin(s.yaw)
   for (const t of traffic) {
-    const w = (t.width || 2) / 2, l = (t.length || 4.45) / 2
-    if (Math.abs(s.x - t.x) > w + l + 2.5 || Math.abs(s.z - t.z) > w + l + 2.5) continue
+    const w = (t.width ?? 2 * width) / 2, l = (t.length ?? 2 * length) / 2
+    if (Math.abs(s.x - t.x) > w + l + radius || Math.abs(s.z - t.z) > w + l + radius) continue
     const yaw = t.yaw ?? Math.atan2(t.vx, -t.vz)
     contact(s, a, b, inertia, t.x, t.z, w, l, Math.cos(yaw), Math.sin(yaw), t)
   }
   for (const wall of world.near(s.x, s.z)) {
-    if (s.x < wall.l - 2.5 || s.x > wall.r + 2.5 || s.z < wall.t - 2.5 || s.z > wall.b + 2.5) continue
+    if (s.x < wall.l - radius || s.x > wall.r + radius || s.z < wall.t - radius || s.z > wall.b + radius) continue
     contact(s, a, b, inertia, (wall.l + wall.r) / 2, (wall.t + wall.b) / 2,
       (wall.r - wall.l) / 2, (wall.b - wall.t) / 2, 1, 0)
   }

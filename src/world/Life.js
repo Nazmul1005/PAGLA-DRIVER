@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, district, grid, height } from './Layout.js'
 import { avenue, city, streetOpen } from './Bangladesh.js'
+import { halfLength, halfWidth } from '../vehicles/Contacts.js'
 
 const { cos, sin, abs, PI } = Math
 const mod = (x, y) => x - y * Math.floor(x / y)
@@ -74,19 +75,26 @@ const coats = [0x208ec7, 0x7049a0, 0xff7835, 0xf2ca49, 0x96304d, 0x182439, 0x148
 const cars = [pearl, steel, 0xe3a534, 0x3967ae, 0x0e8393, 0xb02442, carbon, 0x968fb8]
 const faces = [0x945e49, 0xc9805f, 0xf4c197, 0x724233]
 const joint = new T.Matrix4()
+// Leave 1.5 m between bumpers and plan for 6 m/s² of deceleration.
+const followingSpeed = (lead, gap) => Math.sqrt(lead ** 2 + 12 * Math.max(0, gap - 1.5))
 const fleet = {
-  car: { mass: 1350, width: 1.98, length: 4.55 },
-  bus: { mass: 10800, width: 2.5, length: 10.4 },
-  cng: { mass: 510, width: 1.35, length: 2.75 },
-  rickshaw: { mass: 210, width: 1.28, length: 2.7 },
+  car: { mass: 1350, width: 2.08, length: 4.73 },
+  bus: { mass: 10800, width: 2.6, length: 10.56 },
+  cng: { mass: 510, width: 1.42, length: 2.86 },
+  rickshaw: { mass: 210, width: 1.28, length: 2.74 },
 }
 // Keep impact velocity and displacement attached to the vehicle's route, even
 // as it moves between spatial bins. Damped steering returns it to the lane.
 class TrafficBody {
-  constructor(kind) {
-    Object.assign(this, fleet[kind], { kind })
+  constructor(kind, seed, x, z, axis, dir, speed, time) {
+    Object.assign(this, fleet[kind], { kind, seed, x, z, speed, time, cruise: speed })
+    this.dirX = axis ? dir : 0
+    this.dirZ = axis ? 0 : dir
+    this.heading = this.yaw = axis ? (dir * PI) / 2 : dir === 1 ? PI : 0
+    this.vx = this.dirX * speed
+    this.vz = this.dirZ * speed
+    this.omega = 0
     this.dx = this.dz = this.spin = this.angle = this.ux = this.uz = 0
-    this.time = 0
   }
   hit(dvx, dvz, spin = 0) {
     this.vx += dvx
@@ -96,9 +104,39 @@ class TrafficBody {
     this.uz = clamp(this.uz + dvz, -27, 27)
     this.spin = clamp(this.spin + spin, -6, 6)
   }
-  place(x, z, vx, vz, yaw, t) {
-    const dt = Math.max(0, t - this.time)
+  advance(t, player, traffic) {
+    const dt = t - this.time
+    if (dt <= 0) return
     this.time = t
+    const { dirX, dirZ } = this
+    let allowed = this.cruise
+    if (player) {
+      // Project the player's footprint and velocity onto this lane, including turns.
+      const dx = player.x - this.x, dz = player.z - this.z
+      const ahead = dx * dirX + dz * dirZ
+      const along = cos(player.yaw - this.heading), across = sin(player.yaw - this.heading)
+      const extent = halfWidth * abs(along) + halfLength * abs(across)
+      if (ahead > 0 && abs(dx * dirZ - dz * dirX) < extent + this.width / 2 + 0.1) {
+        const gap = ahead - this.length / 2 - halfLength * abs(along) - halfWidth * abs(across)
+        const lead = Math.max(0, player.speed * along - player.side * across)
+        allowed = Math.min(allowed, followingSpeed(lead, gap))
+      }
+      // A queue can extend into a junction. Yield to vehicles occupying it.
+      for (const other of traffic.values()) {
+        const x = other.x - this.x, z = other.z - this.z
+        const distance = x * dirX + z * dirZ
+        if (distance <= 0 || distance > 30) continue
+        const crossing = dirX * other.dirX + dirZ * other.dirZ === 0
+        const span = crossing ? other.length : other.width
+        if (abs(x * dirZ - z * dirX) > (this.width + span) / 2) continue
+        const gap = distance - (this.length + (crossing ? other.width : other.length)) / 2
+        allowed = Math.min(allowed, followingSpeed(crossing ? 0 : other.speed, gap))
+      }
+    }
+    this.braking = this.speed > allowed || allowed === 0
+    this.speed += clamp(allowed - this.speed, -10 * dt, 4 * dt)
+    const vx = dirX * this.speed, vz = dirZ * this.speed
+    const x = this.x - this.dx + vx * dt, z = this.z - this.dz + vz * dt
     // Exact critically damped spring update keeps the recoil frame-rate independent.
     const k = 2.75,
       f = Math.exp(-k * dt)
@@ -116,7 +154,7 @@ class TrafficBody {
     this.vx = vx + this.ux
     this.vz = vz + this.uz
     this.omega = this.spin
-    this.yaw = yaw + this.angle
+    this.yaw = this.heading + this.angle
   }
 }
 
@@ -190,6 +228,7 @@ export class Life {
     this.pools = [this.box, this.lamp, this.shell, this.round, this.rim, this.sign, this.art].filter(Boolean)
     this.traffic = []
     this.bodies = new Map()
+    this.scheduled = new Set()
     this.train = null
     if (city.id !== 'dhaka') return
     this.train = { x: 0, z: -320 }
@@ -219,10 +258,17 @@ export class Life {
     for (const p of this.pools) p.mesh.count = 0
     this.traffic.length = 0
     if (traffic) this.cars()
+    else {
+      this.bodies.clear()
+      this.scheduled.clear()
+    }
     if (this.train) this.trains()
     this.birds()
     this.crowds()
     for (const p of this.pools) p.flush()
+  }
+  tickTraffic(player, time) {
+    for (const c of this.bodies.values()) c.advance(time, player, this.bodies)
   }
   // Left-hand traffic. Motor traffic crosses a block in one signal cycle,
   // pedal rickshaws use three. Cross streets enter junctions half a cycle later.
@@ -230,7 +276,10 @@ export class Life {
     const { x, z, t, q } = this
     const radius = 164 + 46 * q,
       near = 64 + 22 * q
-    for (const [id, c] of this.bodies) if (c.time < t - 2) this.bodies.delete(id)
+    // Skip new arrivals on blocked lanes so a long stop cannot exhaust the
+    // instance buffers. Each scheduled arrival gets only one chance to spawn.
+    const blocked = new Set(), scheduled = new Set()
+    for (const c of this.bodies.values()) if (c.speed === 0) blocked.add(c.lane)
     for (let axis = 0; axis < 2; axis++) {
       const cross = axis ? z : x,
         along = axis ? x : z
@@ -257,29 +306,39 @@ export class Life {
               const seed = i * 71 + (k / 160) * 37 + dir * 19 + axis * 13 + city.seed
               if (lane && mod(seed, 3) !== 0 && !(city.density > 0.75 && mod(seed, 3) === 1)) continue
               if (!lane && k !== 0 && mod(seed, 11) > 6 + city.density * 5) continue
+              const laneId = (k / 160) * 32 + dir * 8 + axis * 2 + lane
+              const key = i * 1000 + laneId
+              scheduled.add(key)
+              if (blocked.has(laneId) || this.scheduled.has(key) || this.bodies.has(key)) continue
               const id = mod(seed, 8)
               const kind = lane ? 'rickshaw' : wide && id < 2 ? 'bus' : !high && id < 5 ? 'cng' : 'car'
-              const key = i * 1000 + (k / 160) * 32 + dir * 8 + axis * 2 + lane
-              let c = this.bodies.get(key)
-              if (!c) {
-                c = new TrafficBody(kind)
-                this.bodies.set(key, c)
-              }
-              const ux = axis ? dir : 0,
-                uz = axis ? 0 : dir
-              c.place(px, pz, ux * speed, uz * speed, axis ? (dir * PI) / 2 : dir === 1 ? PI : 0, t)
-              const d2 = (c.x - x) ** 2 + (c.z - z) ** 2
-              if (d2 < 80 * 80) this.traffic.push(c)
-              const slope = (height(c.x + ux, c.z + uz) - height(c.x - ux, c.z - uz)) / 2
-              pose(origin, c.x, 0.012 + height(c.x, c.z), c.z, -c.yaw, slope)
-              const close = d2 < near ** 2
-              if (kind === 'rickshaw') this.rickshaw(seed, close)
-              else if (kind === 'bus') this.bus(seed, close)
-              else if (kind === 'cng') this.cng(close)
-              else this.sedan(id, close)
+              const c = new TrafficBody(kind, seed, px, pz, axis, dir, speed, t)
+              c.lane = laneId
+              this.bodies.set(key, c)
             }
           }
       }
+    }
+    this.scheduled = scheduled
+    // The periodic schedule spawns vehicles. Keep stopped cars at their actual
+    // positions even after their scheduled positions leave the visible area.
+    for (const [key, c] of this.bodies) {
+      c.advance(t)
+      const d2 = (c.x - x) ** 2 + (c.z - z) ** 2
+      if (d2 > radius ** 2 || abs(c.x) > 1590 || c.z > 980 || c.z < -1590) {
+        this.bodies.delete(key)
+        continue
+      }
+      if (d2 < 80 * 80) this.traffic.push(c)
+      const { dirX, dirZ } = c
+      const slope = (height(c.x + dirX, c.z + dirZ) - height(c.x - dirX, c.z - dirZ)) / 2
+      pose(origin, c.x, 0.012 + height(c.x, c.z), c.z, -c.yaw, slope)
+      const close = d2 < near ** 2
+      this.tail = c.braking ? 0xff8792 : ruby
+      if (c.kind === 'rickshaw') this.rickshaw(c.seed, close)
+      else if (c.kind === 'bus') this.bus(c.seed, close)
+      else if (c.kind === 'cng') this.cng(close)
+      else this.sedan(mod(c.seed, 8), close)
     }
   }
   sedan(id, close) {
@@ -289,7 +348,7 @@ export class Life {
     shell.put(color, 0, 0.62, 0, 2.06, 0.72, 4.65)
     shell.put(glass, 0, 0.91 + h / 2, 0.1, 1.77, h, 2.9)
     box.put(carbon, 0, 0.77, 2.23, 1.67, 0.19, 0.22)
-    lamp.put(ruby, 0, 0.78, 2.34, 1.62, 0.096, 0.05)
+    lamp.put(this.tail, 0, 0.78, 2.34, 1.62, 0.096, 0.05)
     lamp.put(milk, 0, 0.72, -2.01, 1.62, 0.084, 0.19)
     if (!close) return
     box.put(carbon, 0, 0.18, 0, 1.77, 0.24, 3.93)
@@ -320,7 +379,7 @@ export class Life {
     box.put(carbon, 0, 0.54, 0, 2.55, 0.23, 10.56)
     for (const s of sides) {
       lamp.put(milk, s * 0.89, 0.9, -5.23, 0.52, 0.19, 0.05)
-      lamp.put(ruby, s * 1.04, 0.94, 5.23, 0.2, 0.68, 0.05)
+      lamp.put(this.tail, s * 1.04, 0.94, 5.23, 0.2, 0.68, 0.05)
       for (const end of sides) {
         const z = end * 3.16
         round.put(0x131617, 1.13 * s, 0.49, z, 0.99, 0.33, 0.99, 0, 0, PI / 2)
@@ -352,7 +411,7 @@ export class Life {
     box.put(0x343636, 0, 0.47, 1.31, 1.33, 0.13, 0.13)
     for (const s of sides) {
       round.put(0x141a17, s * 0.598, 0.238, 0.78, 0.49, 0.18, 0.49, 0, 0, PI / 2)
-      lamp.put(ruby, 0.51 * s, 0.68, 1.36, 0.14, 0.28, 0.07)
+      lamp.put(this.tail, 0.51 * s, 0.68, 1.36, 0.14, 0.28, 0.07)
       lamp.put(milk, 0.29 * s, 0.77, -1.06, 0.26, 0.13, 0.09)
     }
     round.put(carbon, 0, 0.24, -1.07, 0.5, 0.157, 0.5, 0, 0, PI / 2)

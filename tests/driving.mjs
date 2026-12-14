@@ -17,6 +17,7 @@ const coast = { gas: 0, stop: 0, turn: 0, hand: false }
 function game() {
   return Object.assign(Object.create(Game.prototype), {
     s: new Physics(),
+    time: 0,
     player: profile(),
     world: new Obstacles(),
     life: new Life(new Scene()),
@@ -33,8 +34,7 @@ test('Rivals can pass an idle player at every starting line, including the secon
     const race = new Race(index, s)
     const [x, z] = race.event.points[0]
     for (let i = 0; i < 120 * 420 && race.rivals.some((r) => r.distance < race.total); i++) {
-      if (race.time >= 0) s.tick(coast, world, race.rivals)
-      race.tick(s, step)
+      race.tick(s, step, coast, world)
     }
     assert(race.rivals.every((r) => r.distance === race.total))
     assert.deepEqual([s.x, s.z, s.damage, race.next], [x, z, 0, 1])
@@ -46,16 +46,50 @@ test('Rivals brake for a stopped car in their lane and absorb a rear-end impact'
   const race = new Race(0, s), rival = race.rivals[0]
   s.reset(rival.x, 0)
   for (let i = 0; i < 120 * 15; i++) {
-    s.tick(coast, world, race.rivals)
-    race.tick(s, step)
+    race.tick(s, step, coast, world)
   }
   assert.equal(s.z, 0)
   assert(rival.z > 4.5 && rival.speed === 0)
   s.reset(rival.x, rival.z + 4.5)
   s.speed = 24
-  s.tick(coast, world, race.rivals)
+  race.tick(s, step, coast, world)
   assert(s.panels.front > 0 && s.speed < 24)
   assert(rival.speed > 0 && rival.vz < 0)
+})
+
+test('A sudden cut-in can still cause rear damage without the rival passing under the car', () => {
+  const { s, world } = game(), race = new Race(0, s)
+  const rival = race.rivals[0]
+  s.reset(rival.x, rival.z - 5)
+  race.time = 0
+  rival.speed = 21
+  for (let i = 0; i < 120; i++) {
+    race.tick(s, step, coast, world)
+    assert(rival.z - s.z >= 4.64)
+  }
+  assert(s.panels.rear > 0 && s.panels.front === 0 && s.speed > 0)
+})
+
+test('Traffic brakes behind the player and stays behind when the player drives away', () => {
+  for (const frameTicks of [2, 24]) {
+    const g = game(), { s, life } = g
+    g.input = coast
+    g.sky = { wet: 0 }
+    s.reset(3, 18, Math.PI)
+    life.update(s.x, s.z, 0)
+    const follower = life.traffic.find(c => c.x === 3 && c.z === 0)
+    for (let tick = 1; tick <= 27 * 120; tick++) {
+      if (tick === 2056) {
+        assert.equal(s.z, 18)
+        assert(follower.braking && follower.speed === 0 && follower.z > 12)
+        g.input = { ...coast, gas: 1 }
+      }
+      g.tick()
+      if (tick % frameTicks === 0) life.update(s.x, s.z, g.time)
+      assert(s.z - follower.z > 5 && s.impact === 0)
+    }
+    assert(follower.speed > 0 && s.z > 330 && s.damage === 0)
+  }
 })
 
 test('A rival just outside the circular finish gate cannot beat a player inside it', () => {
@@ -99,8 +133,7 @@ test('Recovery at a crowded bend keeps the timer, checkpoint and fresh bodywork'
   const { x, z } = s
   assert(Math.hypot(x + 640, z + 640) <= gateRadius)
   for (let i = 0; i < 120; i++) {
-    s.tick(coast, world, race.rivals)
-    race.tick(s, step)
+    race.tick(s, step, coast, world)
     assert.deepEqual([s.x, s.z, s.damage, s.impact, race.next], [x, z, 0, 0, 2])
   }
 })

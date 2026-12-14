@@ -84,6 +84,8 @@ Two events are open at the start. Each first win unlocks another route until all
 
 ## Controls
 
+Steering eases into turns and back to center. Braking takes priority if you press both pedals. To reverse, release the accelerator and keep holding the brake for a quarter of a second after you stop.
+
 | Action | Keyboard or pointer | Standard gamepad |
 | --- | --- | --- |
 | Accelerate | W or ↑ | Right trigger |

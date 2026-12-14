@@ -95,11 +95,12 @@ for (const [idx, event] of events.entries())
           if (race.time >= 0) {
             // Hold each keyboard state for ten physics ticks (83 ms).
             if (!digital || !input || i % 10 === 0) input = controls(s, race, digital)
-            s.tick(input, world, race.rivals, wet)
+          }
+          race.tick(s, step, input, world, wet)
+          if (input) {
             assert.equal(s.impact, 0, 'collision approaching gate ' + race.next)
             assert(Math.min(gap(s.x), gap(s.z)) < 10, 'car left road')
           }
-          race.tick(s, step)
         }
         assert(race.finished && race.won)
         assert.equal(race.reward, event.reward)
@@ -174,7 +175,9 @@ if (process.env.PAGLA_RACE_SWEEP === '1')
                 for (let i = 0; i < 120 * 550 && !race.finished; i++) {
                   if (race.time >= 0) {
                     if (!digital || !input || i % 10 === 0) input = controls(s, race, digital)
-                    s.tick(input, world, race.rivals, wet)
+                  }
+                  race.tick(s, step, input, world, wet)
+                  if (input) {
                     if (i < clearUntil) assert.equal(s.impact, 0, label + ' impact on recovery')
                     // Use the player's recovery action after two seconds stuck against an obstacle.
                     stuck = s.damage > 0 && Math.abs(s.speed) < 1 && input.gas > 0.3 ? stuck + 1 : 0
@@ -186,7 +189,6 @@ if (process.env.PAGLA_RACE_SWEEP === '1')
                       stuck = 0
                     }
                   }
-                  race.tick(s, step)
                 }
                 assert(race.finished && Number.isFinite(s.speed + s.x + s.z + s.yaw), label)
                 if (race.won) wins++

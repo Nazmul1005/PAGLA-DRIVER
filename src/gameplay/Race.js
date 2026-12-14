@@ -255,8 +255,9 @@ export class Race {
     }
     return false
   }
-  tick(s, dt) {
+  tick(s, dt, input, world, wet) {
     if (this.finished) return
+    const driving = this.time >= 0
     this.time += dt
     if (this.time < -1e-8) return
     if (this.time < 0) this.time = 0
@@ -264,13 +265,6 @@ export class Race {
     if (event.limit && this.time > event.limit) {
       this.finished = true
       return
-    }
-    if (event.target) {
-      const angle = Math.atan2(Math.abs(s.side), Math.max(1, s.speed))
-      if (s.speed > 7 && angle > 0.09 && s.impact < 2) {
-        this.drift += dt * s.speed * Math.min(1, angle * 2.4) * 14
-        this.score = Math.floor(this.drift)
-      }
     }
     for (const r of this.rivals) {
       if (r.distance >= this.total) continue
@@ -293,6 +287,15 @@ export class Race {
         r.hit = null
       }
       locate(r, path, this.length, this.total)
+    }
+    // Resolve contact against the positions that will be drawn for this step.
+    if (driving && input) s.tick(input, world, this.rivals, wet)
+    if (event.target) {
+      const angle = Math.atan2(Math.abs(s.side), Math.max(1, s.speed))
+      if (s.speed > 7 && angle > 0.09 && s.impact < 2) {
+        this.drift += dt * s.speed * Math.min(1, angle * 2.4) * 14
+        this.score = Math.floor(this.drift)
+      }
     }
     const p = path[this.next - 1],
       [x, z] = this.point
