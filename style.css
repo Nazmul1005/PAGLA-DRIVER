@@ -544,6 +544,41 @@ kbd {
   border-radius: 8px;
   height: 100%;
 }
+.places [data-drive] {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.places [data-drive]:focus-visible {
+  outline: none;
+}
+.places [data-drive]:focus-visible .drive-play {
+  outline: 3px solid var(--mint);
+  outline-offset: 4px;
+}
+.drive-play {
+  position: absolute;
+  z-index: 1;
+  bottom: 24px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #ffffff80;
+  border-radius: 6px;
+  background: #080d16d9;
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: 800;
+  transition: background-color 160ms, color 160ms, transform 140ms var(--ease);
+}
+.drive-play .icon {
+  width: 15px;
+}
+.drive-play small {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
 .places img {
   inset: 0;
   width: 100%;
@@ -558,6 +593,7 @@ kbd {
   min-height: 315px;
 }
 .places figcaption {
+  pointer-events: none;
   position: absolute;
   inset: auto 0 0;
   padding: 70px 28px 20px;
@@ -705,7 +741,7 @@ details a {
 .finish {
   background:
     linear-gradient(90deg, #081226f5, #080d1666),
-    url(media/city.webp) center 51% / cover;
+    url(media/city.webp?v=d3380e57ccd8) center 51% / cover;
   margin-top: 52px;
 }
 .finish .wrap {
@@ -788,7 +824,8 @@ video {
     color: var(--mint);
   }
   .watch:hover .circle,
-  .movie:hover .circle {
+  .movie:hover .circle,
+  [data-drive]:hover .drive-play {
     background: var(--mint);
     color: #061c23;
     border-color: var(--mint);
@@ -801,6 +838,11 @@ button:active,
 .action:active,
 .watch:active {
   transform: scale(0.97);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-drive]:active .drive-play {
+    transform: scale(0.97);
+  }
 }
 @media (max-width: 1100px) {
   .wrap {
@@ -834,6 +876,12 @@ button:active,
   }
   .choices button {
     padding-inline: 13px;
+  }
+  .drive-play {
+    inset: 12px 12px auto auto;
+    padding: 6px 10px;
+    gap: 7px;
+    font-size: 14px;
   }
   .places {
     grid-template-columns: 1fr 1.4fr;
