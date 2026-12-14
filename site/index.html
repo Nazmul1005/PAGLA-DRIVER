@@ -50,7 +50,7 @@
     <p>Race through the streets of Bangladesh. Explore eight cities, build your garage and take on the clock.</p>
     <div class="actions">{{actions}}</div>
     <div class="platform">{screen}Desktop browser <b>·</b> {pad} Keyboard or gamepad</div>
-    <a href="media/highlights.mp4" class="watch" data-trailer><span class="circle">{play}</span> Watch gameplay <small>00:18</small></a>
+    <a href="media/highlights.mp4" class="watch" data-trailer><span class="circle">{play}</span> Watch gameplay <small>00:24</small></a>
   </div>
  </section>
  <div class="wrap numbers">{{stats}}</div>
@@ -59,7 +59,7 @@
   <div class="gallery">
    <a class="movie" href="media/highlights.mp4" data-trailer>
     <img width="1280" height="720" src="media/highlights.jpg" alt="A chase through Dhaka at night">
-    <span class="circle">{play}</span><span class="caption">Gameplay highlights <small>00:18</small></span>
+    <span class="circle">{play}</span><span class="caption">Gameplay highlights <small>00:24</small></span>
    </a>
    {{shots}}
   </div>
@@ -67,7 +67,7 @@
  </section>
  <section class="wrap chapter" id="cities">
   <h2>Eight cities</h2>
-  <p>Press <kbd>B</kbd> to change cities in free roam. Each has seven discoveries worth ৳650 each. Open the map with <kbd>M</kbd> to set a waypoint.</p>
+  <p>Watch a drive in each of the eight divisions. In free roam, press <kbd>B</kbd> to change cities or <kbd>M</kbd> to set a waypoint. Each city has seven discoveries worth ৳650 each.</p>
   <div class="picker places">
     <div class="choices" role="group" aria-label="Select a city">{{cityChoices}}</div>
     <div aria-live="polite">{{cities}}</div>
@@ -108,7 +108,7 @@
 <dialog aria-labelledby="mediaTitle">
  <div class="viewer">
   <div class="viewer-bar"><strong id="mediaTitle"></strong><button class="close" aria-label="Close viewer" autofocus>{cross}</button></div>
-  <video hidden controls playsinline preload="none" poster="media/highlights.jpg" aria-label="Silent gameplay highlights from Dhaka Sprint, the cockpit, city tour, garage and Ring Road Loop"></video>
+  <video hidden controls playsinline preload="none" aria-labelledby="mediaTitle"></video>
   <img hidden alt="">
   <div class="viewer-bar" id="pager"><button aria-label="Previous screenshot">{next}</button><span aria-live="polite"></span><button aria-label="Next screenshot">{next}</button></div>
  </div>

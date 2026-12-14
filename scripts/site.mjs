@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { copyFile, cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { cars } from '../src/vehicles/Cars.js'
 import { divisions } from '../src/world/Bangladesh.js'
@@ -5,6 +6,11 @@ import { events, Race } from '../src/gameplay/Race.js'
 
 const dest = 'artifacts/pages'
 const game = 'PAGLA-DRIVER.html'
+const digest = async (file) => createHash('sha256').update(await readFile(file)).digest('hex')
+const captured = (await readFile('site/capture.sha256', 'utf8')).trim()
+if (captured !== (await digest('dist/' + game))) {
+  console.warn('Showcase footage was recorded with another game build. Run npm run showcase to refresh it.')
+}
 const taka = (n) => '৳' + n.toLocaleString('en-US')
 const render = (items, fn) => items.map(fn).join('\n')
 const data = {
@@ -38,7 +44,10 @@ const data = {
   cities: render(
     divisions,
     (c, i) => `<figure ${i ? 'hidden' : ''}>
-   <img width="896" height="504" src="media/landmark-${c.id}.webp" alt="${c.landmark} in ${c.name}" loading="lazy">
+   <a href="media/drive-${c.id}.mp4" data-drive="${c.id}" data-title="${c.name} · ${c.landmark}" aria-label="Watch ${c.name} drive, 6 seconds">
+    <img width="896" height="504" src="media/landmark-${c.id}.webp" alt="${c.landmark} in ${c.name}" loading="lazy">
+    <span class="drive-play">{play} Watch <small>00:06</small></span>
+   </a>
    <figcaption><span>{pin} ${c.name} · ${c.river} River</span><strong>${c.landmark}</strong></figcaption>
  </figure>`,
   ),
@@ -122,7 +131,7 @@ const html = template
   })
 await mkdir(dest + '/fonts', { recursive: true })
 await cp('site/media', dest + '/media', { recursive: true })
-for (const f of ['style.css', 'site.js', 'mark.svg']) await copyFile('site/' + f, dest + '/' + f)
+for (const f of ['site.js', 'mark.svg']) await copyFile('site/' + f, dest + '/' + f)
 for (const f of ['highlights.mp4', 'highlights.jpg', 'bangladesh.jpg'])
   await copyFile('docs/showcase/' + f, dest + '/media/' + (f === 'bangladesh.jpg' ? 'cover.jpg' : f))
 for (const [face, subset, file] of [
@@ -137,6 +146,15 @@ for (const [face, subset, file] of [
   await copyFile(base + '/LICENSE', dest + '/fonts/' + face + '-LICENSE.txt')
 }
 await copyFile('dist/' + game, dest + '/' + game)
-await writeFile(dest + '/index.html', html)
+// Change the URL only when the underlying image, movie, script or stylesheet changes.
+const css = await readFile('site/style.css', 'utf8')
+const assets = /(?:media[/][a-z0-9-]+[.](?:webp|jpg|mp4)|style[.]css|site[.]js)(?=[")])/g
+const versions = new Map()
+const versioned = (text) => text.replace(assets, (file) => file + '?v=' + versions.get(file))
+for (const asset of new Set([...css.match(assets), ...html.match(assets)])) {
+  if (asset === 'style.css') await writeFile(dest + '/style.css', versioned(css))
+  versions.set(asset, (await digest(dest + '/' + asset)).slice(0, 12))
+}
+await writeFile(dest + '/index.html', versioned(html))
 await writeFile(dest + '/.nojekyll', '')
 console.log('Built ' + dest + '/index.html with the standalone game, trailer, gallery and guide.')

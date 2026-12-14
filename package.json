@@ -7,6 +7,7 @@
     "test": "node --test tests/*.mjs",
     "build": "node scripts/build.mjs",
     "test:browser": "npm run build && node scripts/check.mjs suite",
+    "showcase": "npm run build && node scripts/showcase.mjs",
     "site": "node scripts/site.mjs"
   },
   "keywords": [],

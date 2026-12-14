@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, relative, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { divisions } from '../src/world/Bangladesh.js'
 
 // Mirror the Pages subdirectory so absolute asset paths fail locally too.
 const game = 'PAGLA-DRIVER.html'
@@ -56,14 +57,59 @@ try {
   const url = process.argv[2] || (await preview())
   const page = await browser.newPage()
   const errors = []
+  const selected = new Set()
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (pathname.endsWith('.mp4') && !selected.has(pathname)) errors.push('Unrequested video ' + pathname)
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
   })
+  const mediaPath = (file) => new URL('media/' + file, url).pathname
+  async function checkClip(link, city) {
+    const file = city ? 'drive-' + city.id + '.mp4' : 'highlights.mp4'
+    const poster = city ? 'landmark-' + city.id + '.webp' : 'highlights.jpg'
+    const title = city ? city.name + ' · ' + city.landmark : 'Gameplay highlights'
+    const path = mediaPath(file)
+    assert.equal(new URL(await link.getAttribute('href'), url).pathname, path)
+    selected.add(path)
+    await link.click()
+    const player = page.locator('dialog[open] video')
+    await player.waitFor({ state: 'visible' })
+    assert.equal(await page.locator('#mediaTitle').textContent(), title)
+    await page.waitForFunction(() => {
+      const video = document.querySelector('video')
+      return video.error || (!video.paused && video.currentTime > 0.25)
+    })
+    const clip = await player.evaluate((v) => ({
+      src: v.currentSrc,
+      poster: v.poster,
+      duration: v.duration,
+      size: [v.videoWidth, v.videoHeight],
+      error: v.error?.message,
+    }))
+    assert.ok(!clip.error, file + ' ' + clip.error)
+    assert.equal(new URL(clip.src).pathname, path)
+    assert.equal(new URL(clip.poster).pathname, mediaPath(poster))
+    assert.deepEqual(clip.size, [1280, 720], file)
+    assert.ok(Math.abs(clip.duration - (city ? 6 : 24)) < 0.05, file + ' duration ' + clip.duration)
+    await page.locator('.close').click()
+    await page.waitForFunction(() => {
+      const video = document.querySelector('video')
+      // Chromium may retain the last URL in currentSrc after releasing the resource.
+      return (
+        video.paused && video.networkState === video.NETWORK_EMPTY && video.readyState === video.HAVE_NOTHING &&
+        !video.hasAttribute('src') && !video.hasAttribute('poster')
+      )
+    })
+    assert.ok(await page.locator('dialog').isHidden())
+  }
   for (const viewport of [
     { width: 360, height: 800 },
     { width: 1440, height: 900 },
   ]) {
+    selected.clear()
     await page.setViewportSize(viewport)
     assert.equal((await page.goto(url)).status(), 200)
     const result = await page.evaluate(async () => {
@@ -90,7 +136,7 @@ try {
       assert.ok(await page.locator('nav').isHidden())
     }
     for (const [selector, count] of [
-      ['.places', 8],
+      ['.places', divisions.length],
       ['.cars', 5],
       ['.keys', 2],
     ]) {
@@ -102,6 +148,13 @@ try {
         const panels = picker.locator('[aria-live] > *')
         assert.equal(await picker.locator('[aria-live] > :visible').count(), 1)
         assert.ok(await panels.nth(i).isVisible())
+        if (selector === '.places') {
+          const city = divisions[i]
+          const link = panels.nth(i).locator('a[data-drive]')
+          assert.equal(await link.getAttribute('data-drive'), city.id)
+          // Exercise both layouts while downloading each division clip only once.
+          if (i % 2 === (viewport.width < 700 ? 0 : 1)) await checkClip(link, city)
+        }
         const photo = panels.nth(i).locator('img')
         if (await photo.count()) {
           const frame = await panels.nth(i).boundingBox()
@@ -124,12 +177,9 @@ try {
     await page.keyboard.press('Escape')
     assert.ok(await page.locator('dialog').isHidden())
     console.log('Gallery, city and car selectors, controls and race calendar OK')
+    await checkClip(page.locator(viewport.width < 700 ? '.movie' : '.watch'))
   }
-  await page.locator('.watch').click()
-  await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.25)
-  await page.locator('.close').click()
-  await page.waitForFunction(() => !document.querySelector('video').hasAttribute('src'))
-  console.log('Gameplay clip played on demand and stopped when closed')
+  console.log('Gameplay reel and all eight division clips played on demand and stopped on close')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.locator('.hero a[download]').click(),

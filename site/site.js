@@ -70,12 +70,13 @@ function openViewer(movie) {
   dialog.showModal()
 }
 if (dialog.showModal) {
-  document.querySelectorAll('[data-trailer]').forEach(
+  document.querySelectorAll('[data-trailer], [data-drive]').forEach(
     (a) =>
       (a.onclick = (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || !video.canPlayType('video/mp4')) return
         event.preventDefault()
-        title.textContent = 'Gameplay highlights'
+        title.textContent = a.dataset.title || 'Gameplay highlights'
+        video.poster = (a.querySelector('img') || document.querySelector('.movie img')).src
         video.src = a.href
         openViewer(true)
         video.play().catch(() => {
@@ -109,6 +110,7 @@ dialog.onclose = () => {
   if (video.hasAttribute('src')) {
     video.pause()
     video.removeAttribute('src')
+    video.removeAttribute('poster')
     video.load()
   }
 }

@@ -30,9 +30,11 @@ This single-player arcade racer runs offline in one HTML file. Your browser gene
   <img width="100%" src="docs/showcase/dhaka-sprint.webp" alt="Dhaka Sprint gameplay. The white Padma S1 pulls ahead of a red rival and passes Shaheed Minar on wet streets.">
 </picture>
 
-*Dhaka Sprint · Chase camera · [Still frame](docs/showcase/dhaka-sprint.jpg) · [Watch the 18-second gameplay reel](https://nazmul1005.github.io/PAGLA-DRIVER/#gameplay)*
+*Dhaka Sprint · Chase camera · [Still frame](docs/showcase/dhaka-sprint.jpg) · [Watch the 24-second gameplay reel](https://nazmul1005.github.io/PAGLA-DRIVER/#gameplay)*
 
 ## Eight cities
+
+[Watch the eight division clips](https://nazmul1005.github.io/PAGLA-DRIVER/#cities). Select a city and choose **Watch** for a six-second drive and a moving view of its landmark.
 
 Press <kbd>B</kbd> from the main menu or free roam to change divisions. Each city loads separately, with its own Bengali signs, river crossings and seven discovery points. The routes are fictional and share a 3.2 km × 3.2 km street grid. Keep left.
 
@@ -41,11 +43,21 @@ Press <kbd>B</kbd> from the main menu or free roam to change divisions. Each cit
 | ![Eight illustrated cards in the Bangladesh division picker](docs/showcase/dhaka-divisions.jpg) | ![Map of Dhaka, including the Buriganga and numbered events](docs/showcase/dhaka-map.jpg) |
 | Switch cities and return to your last stop. | Press **M** and select a landmark or click a road. Press **Esc** to drive there. |
 
-Look for models of **Shaheed Minar** in Dhaka, the **port cranes** in Chattogram, the **silk market** in Rajshahi and the **shipyard** in Khulna. Further stops include **Ali Amjad’s Clock** in Sylhet, the **launch terminal** in Barishal, **Tajhat Palace** in Rangpur and **Shashi Lodge** in Mymensingh.
-
-| Dhaka · Shaheed Minar | Sylhet · Ali Amjad’s Clock |
+| Dhaka · Shaheed Minar | Chattogram · Port cranes |
 | --- | --- |
-| ![White pillars against a red disc in Dhaka](docs/showcase/dhaka-shaheed-minar.jpg) | ![Clock tower with a Bengali and English sign in Sylhet](docs/showcase/sylhet-clock.jpg) |
+| [![Watch Dhaka drive](site/media/landmark-dhaka.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-dhaka.mp4) | [![Watch Chattogram drive](site/media/landmark-chattogram.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-chattogram.mp4) |
+
+| Rajshahi · Silk market | Khulna · River shipyard |
+| --- | --- |
+| [![Watch Rajshahi drive](site/media/landmark-rajshahi.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-rajshahi.mp4) | [![Watch Khulna drive](site/media/landmark-khulna.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-khulna.mp4) |
+
+| Sylhet · Ali Amjad’s Clock | Barishal · Launch terminal |
+| --- | --- |
+| [![Watch Sylhet drive](site/media/landmark-sylhet.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-sylhet.mp4) | [![Watch Barishal drive](site/media/landmark-barishal.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-barishal.mp4) |
+
+| Rangpur · Tajhat Palace | Mymensingh · Shashi Lodge |
+| --- | --- |
+| [![Watch Rangpur drive](site/media/landmark-rangpur.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-rangpur.mp4) | [![Watch Mymensingh drive](site/media/landmark-mymensingh.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-mymensingh.mp4) |
 
 The map faces north. The radar turns with the car. Follow the cyan line and compass arrow to the next turn. In free roam the distance follows the suggested route. Enter underground parking from the main avenue on its east side. Pink numbers mark events. Each new discovery earns **৳650** and a gold star.
 
@@ -146,7 +158,9 @@ node scripts/check.mjs gpu scenes
 
 ### GitHub Pages
 
-Run `npm run site` after building the game to generate `artifacts/pages/`. The page uses local fonts, in-game captures, and the same car, event and city data as the game. Run `node scripts/check-site.mjs` after installing Chromium to test the mobile and desktop layouts, selections, video, gallery, download and game launch. The local preview closes when the check finishes.
+After visual changes, run `npm run showcase` to rebuild the game and record the reel, eight division videos, posters, gallery, car photos and README animation. Recording needs Playwright Chromium with graphics acceleration, FFmpeg with libx264, and the WebP tools `cwebp` and `img2webp`. The script uses a fresh offline profile. It saves intermediate frames in `artifacts/showcase-frames/` and records the game checksum in `site/capture.sha256`. Use `node scripts/showcase.mjs --preview` for sample frames or `node scripts/showcase.mjs --encode` to re-encode an existing capture of the same build.
+
+Run `npm run site` after building the game to generate `artifacts/pages/`. The page uses local fonts, in-game captures, and the same car, event and city data as the game. Run `node scripts/check-site.mjs` after installing Chromium to test the mobile and desktop layouts, selections, all nine videos, gallery, download and game launch. The local preview closes when the check finishes.
 
 Publish the contents of `artifacts/pages/` at the root of `gh-pages`, including `.nojekyll`. The showcase is `index.html`. Play and Download use the same standalone `PAGLA-DRIVER.html`. Verify the deployed version with `node scripts/check-site.mjs https://nazmul1005.github.io/PAGLA-DRIVER/`.
 
