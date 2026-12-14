@@ -5,7 +5,7 @@ import { cityAtlas } from './Atlas.js'
 
 const { PI, sin, cos } = Math
 const facade = (i, floors) => [i * 256, 1024 - floors * 64, 256, floors * 64]
-const shop = (i) => [(i % 2) * 512, 1536 + Math.floor(i / 2) * 256, 512, 256]
+const shop = (i) => [(i % 4) * 256, 1536 + Math.floor(i / 4) * 256, 256, 256]
 const sign = (i) => [(i % 4) * 512, 1024 + Math.floor(i / 4) * 128, 512, 128]
 const poster = (i) => [i * 512, 1280, 512, 256]
 const flag = [1024, 1792, 256, 256]
@@ -79,17 +79,18 @@ class Batch {
     this.box(x, y + h, z, r * 1.8, 0.1, r * 1.8, tint)
   }
   plant(x, z, h, i, angle, y = 0) {
+    const width = h * (i === 4 ? 1 : 0.92 + 0.18 * sin(angle * 4))
     for (let j = 0; j < 2; j++)
       this.quad(
         x,
         h / 2 + y,
         z,
-        h,
+        width,
         h,
         angle + (j * PI) / 2,
         i === 4 ? shrub : tree(i),
         0xffffff,
-        j ? 0.74 : 1,
+        (j ? 0.75 : 1) * (0.94 + 0.14 * cos(x + z)),
       )
   }
   build(scene, mat, name) {
@@ -236,6 +237,10 @@ export class City {
       }
       trunks.push({ u, v, radius })
       trees.plant(u, v, h, i, angle, y)
+      if (!y && kind === 0 && h > 6) {
+        const r = Math.min(0.74, radius * 2.4)
+        near.face(u - r, 0.012, v + r, u + r, 0.012, v + r, 0, 0, -2 * r, trail, 0x8b8069, 0.65)
+      }
       if (h > 6 && !y) solid(u, v, 2 * radius, 2 * radius, h * 0.52)
     }
     // Local frame looking at a street-facing wall. a runs along the pavement, b toward the road.
@@ -274,18 +279,26 @@ export class City {
           far.quad(X + 2.5 * nz, h + 4.46, Z - 2.5 * nx, 5, 3, Math.atan2(nx, nz) + side, flag)
       }
       const span = nx ? d : w,
-        { box, panel } = frontage(u + nx * w * 0.5, v + nz * d * 0.5, nx, nz)
+        { box, panel, point } = frontage(u + nx * w * 0.5, v + nz * d * 0.5, nx, nz)
       const count = Math.max(2, Math.round(span / 8)),
         bay = span / count
-      const first = main ? 7 : pick(8)
+      // Keep decorative choices independent of the lot and traffic seeds.
+      const first = main ? (nx > 0 ? 7 : 1) : pick(8)
+      const stride = 1 + 2 * (Math.floor(Math.abs(u * 1.7 + v)) % 4)
       for (let i = 0; i < count; i++) {
         const a = (i + 0.5) * bay - span * 0.5,
-          shopId = (first + i) % 8
-        panel(a, 0.04, 1.36, bay - 0.13, 2.72, shop(shopId % 4), 0.73)
-        panel(a, 0.21, 3.44, bay - 0.06, 1.68, sign(shopId))
-        box(a, 0.76, 2.57, bay - 0.09, 0.16, 1.64, cloth[shopId % cloth.length])
+          shopId = (first + i * stride) % 8
+        const depth = 0.55 + 0.28 * sin(u * v + i)
+        panel(a, 0.04, 1.36, bay - 0.13, 2.72, shop(shopId), 1.05)
+        panel(a, 0.21, 3.44, bay - 0.18, 1.58, sign(shopId), 0.75 + 0.18 * sin(u + i))
+        box(a, depth, 2.57, bay - 0.09, 0.16, depth * 2 + 0.1, cloth[shopId % cloth.length], 0.55)
         box(a - bay / 2, 0.2, 1.3, 0.25, 2.6, 0.46, metal)
       }
+      // A worn concrete doorstep. The inner edge darkens under the canopy.
+      const [x0, z0] = point(-span / 2, 0.88), [x1, z1] = point(span / 2, 0.88)
+      near.face(x0, 0.065, z0, x1, 0.065, z1, -nx * 0.88, 0, -nz * 0.88, white, 0x817a6e, 0.84)
+      for (let j = near.rgb.length - 6; j < near.rgb.length; j++) near.rgb[j] *= 0.16
+      near.face(x0, -0.02, z0, x1, -0.02, z1, 0, 0.085, 0, white, 0x45423c, 0.74)
       box(0, 0.13, 4.36, span + 0.14, 0.23, 1.04, ivory)
       if (style !== 4)
         for (let floor = 2; floor < floors; floor++) {
@@ -430,8 +443,9 @@ export class City {
             solid(u, v, 18, 11, 4.64)
             const { panel } = frontage(u, v + 5.57 * a, 0, a)
             for (let j of [-1, 1]) {
-              panel(j * 4.5, 0, 1.45, 8.85, 2.9, shop(pick(4)), 0.87)
-              panel(j * 4.5, 0, 3.65, 8.85, 1.5, sign(pick(8)))
+              const level = rand(0.79, 1.05), shopId = pick(8)
+              panel(j * 4.5, 0, 1.45, 8.85, 2.9, shop(shopId), level)
+              panel(j * 4.5, 0, 3.65, 8.85, 1.5, sign(shopId))
             }
           }
           for (let i = -3; i <= 3; i++)
@@ -518,10 +532,11 @@ export class City {
     if (trees.idx.length) block.trees = trees.build(this.scene, this.plants, 'Vegetation and cutouts')
     this.blocks.push(block)
   }
-  update(x, z, time, night, quality = 1) {
-    this.lit.color.setRGB(1.14 - 0.93 * night, 1.1 - 0.84 * night, 1.04 - 0.67 * night)
-    this.signs.color.setScalar(1.22 + 0.28 * night)
-    this.plants.color.setRGB(1.08 - 0.78 * night, 1.12 - 0.8 * night, 1.03 - 0.65 * night)
+  update(x, z, time, night, quality = 1, cover = 0.15) {
+    const sun = (1 - night) * (1 - 0.61 * cover)
+    this.lit.color.setRGB(0.095 + sun, 0.12 + sun * 0.98, 0.19 + sun * 0.93)
+    this.signs.color.setScalar(0.96 + 0.48 * night - 0.23 * cover)
+    this.plants.color.setRGB(0.12 + sun, 0.16 + sun * 1.03, 0.21 + sun * 0.97)
     const far = (480 + quality * 178) ** 2,
       near = (235 + quality * 65) ** 2
     for (const b of this.blocks) {
@@ -530,6 +545,11 @@ export class City {
       if (b.near) b.near.visible = d < near
       if (b.lit) b.lit.visible = d < near
       if (b.trees) b.trees.visible = d < near * 1.72
+      // Only blocks close enough to affect the sun's local shadow map cast shadows.
+      const casts = d < 125 ** 2
+      if (b.far) b.far.castShadow = casts
+      if (b.near) b.near.castShadow = casts
+      if (b.trees) b.trees.castShadow = casts
     }
   }
 }

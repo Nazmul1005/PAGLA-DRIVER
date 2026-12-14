@@ -3,7 +3,7 @@ import { clamp, height, parking, tunnel } from './Layout.js'
 
 const { sin, cos, PI, abs, exp } = Math
 const wetness = [0, 0, 0.62, 0.95, 1, 0.25],
-  haze = [0.00285, 0.0035, 0.0044, 0.006, 0.0067, 0.015]
+  haze = [0.00205, 0.00285, 0.0041, 0.0056, 0.0067, 0.015]
 const overcast = [0.15, 0.78, 0.76, 0.93, 1, 0.75],
   rainfall = [0, 0, 0.35, 0.8, 1, 0]
 const mod = (v, size) => v - Math.floor(v / size) * size
@@ -27,7 +27,7 @@ function canvasTexture(n, draw) {
 // Periodic value noise bakes cloud detail once, so both renderers can scroll it cheaply.
 function cloudNoise(c, n) {
   const buf = new Float32Array(n * n)
-  for (let k = 4; k <= 128; k *= 2) {
+  for (let k = 4; k <= 256; k *= 2) {
     const tile = Float32Array.from({ length: k * k }, () => Math.random())
     const weight = Math.pow(4 / k, 0.74)
     for (let y = 0; y < n; y++) {
@@ -49,9 +49,9 @@ function cloudNoise(c, n) {
   const img = c.createImageData(n, n)
   for (let i = 0; i < buf.length; i++) {
     const b = buf[i],
-      a = unit(0.48 + b * 1.61),
-      edge = buf[(i + n * 3) % buf.length] - b
-    const l = unit(0.72 + b * 0.43 - edge * 1.14) * 255
+      a = unit(0.39 + b * 1.84),
+      edge = buf[(i + n * 7) % buf.length] - b
+    const l = unit(0.86 - b * 0.48 - edge * 1.56) * 255
     img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = l
     img.data[4 * i + 3] = 255 * a * a * (3 - 2 * a)
   }
@@ -97,6 +97,7 @@ function dome(scene, radius, mat, order) {
 }
 
 export class Sky {
+  direction = new T.Vector3()
   night = 1
   rain = 0
   flash = 0
@@ -112,7 +113,7 @@ export class Sky {
     const g = this.sky.geometry
     g.setAttribute('color', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3))
     const noise = canvasTexture(512, cloudNoise)
-    noise.repeat.set(4, 2)
+    noise.repeat.set(3, 1.6)
     this.clouds = dome(scene, 0.94, { map: noise, transparent: true }, -98)
     this.clouds.scale.y = 0.35
     const halo = canvasTexture(128, glow)
@@ -128,7 +129,7 @@ export class Sky {
     )
     this.sun.renderOrder = -99
     scene.add(this.sun)
-    this.drops = pool(scene, new T.BoxGeometry(), { color: 0xb9d8ff, opacity: 0.42 }, 2600)
+    this.drops = pool(scene, new T.BoxGeometry(), { color: 0xc5d9e8, opacity: 0.28 }, 2600)
     this.spray = pool(scene, new T.PlaneGeometry(), { map: halo, color: 0xcedffa, opacity: 0.22 }, 96)
     this.rings = pool(scene, new T.RingGeometry(0.83, 1, 12), { color: 0x90d8ff, opacity: 0.32 }, 180)
     this.mist = pool(scene, new T.PlaneGeometry(), { map: halo, color: 0xc2d2ef, opacity: 0.12 }, 24)
@@ -138,7 +139,7 @@ export class Sky {
     const mode = rainfall[weatherIndex] === undefined ? 0 : weatherIndex
     this.rain = damp(this.rain, rainfall[mode], dt * 1.25)
     this.cover = damp(this.cover, overcast[mode], dt * 0.65)
-    this.wet = damp(this.wet, wetness[mode], dt * (this.rain > 0.05 ? 0.28 : 0.006))
+    this.wet = damp(this.wet, wetness[mode], dt * (this.rain > 0.05 ? 0.28 : 0.043))
     this.fog.density = damp(this.fog.density, haze[mode], dt * 0.84)
     if (mode === 4) {
       if (!this.strike) this.strike = t + 1.65
@@ -164,39 +165,44 @@ export class Sky {
     this.clouds.position.copy(pos)
     this.sky.scale.setScalar(d)
     this.clouds.scale.set(d, d * 0.35, d)
-    top.setHex(0x2867c4).lerp(mix.setHex(0x060b29), this.night)
-    top.lerp(mix.setHex(0x6e829e).multiplyScalar(1 - 0.89 * this.night), shade * 0.85)
-    dusk.setHex(0xc7e7ff).lerp(mix.setHex(0x3c437d), this.night)
-    dusk.lerp(mix.setHex(0xff8f73), twilight * 0.87)
-    dusk.lerp(mix.setHex(0xa6b8d1).multiplyScalar(1 - 0.85 * this.night), shade * 0.68)
+    top.setHex(0x3775ac).lerp(mix.setHex(0x050c1b), this.night)
+    top.lerp(mix.setHex(0x556779).multiplyScalar(1 - 0.95 * this.night), shade * 0.95)
+    dusk.setHex(0xe7e2d6).lerp(mix.setHex(0x363b4a), this.night)
+    dusk.lerp(mix.setHex(0xffa765), twilight * 0.79)
+    dusk.lerp(mix.setHex(0x99a6ae).multiplyScalar(1 - 0.91 * this.night), shade * 0.94)
     dusk.addScalar(this.flash * 0.57)
     top.addScalar(this.flash * 0.36)
     this.fog.color.copy(dusk)
+    const flip = alt < -0.08 ? -1 : 1
+    this.direction.set(cos(angle) * 0.9, alt, 0.46).normalize().multiplyScalar(flip)
     const { position, color: rgb } = this.sky.geometry.attributes
     // The horizon is identical to the extinction color where the world fades out.
     for (let j = 0; j <= 32; j++) {
       const h = position.getY(j * 49),
-        k = unit(h * 1.6)
-      color.copy(dusk).lerp(top, 1 - (1 - k) ** 3)
-      for (let i = 0; i < 49; i++) rgb.setXYZ(j * 49 + i, color.r, color.g, color.b)
+        k = unit(h * 1.38)
+      color.copy(dusk).lerp(top, 1 - (1 - k) ** 4)
+      for (let i = 0; i < 49; i++) {
+        const v = j * 49 + i
+        const angle = scale.fromBufferAttribute(position, v).dot(this.direction)
+        const glow = Math.max(0, angle) ** 10 * (1 - shade) * (1 - this.night) * unit(h * 9)
+        rgb.setXYZ(v, color.r + glow * 0.92, color.g + glow * 0.64, color.b + glow * 0.39)
+      }
     }
     rgb.needsUpdate = true
     const cloud = this.clouds.material
     cloud.map.offset.set(t * 0.0022, t * 0.00037)
     cloud.color
-      .setHex(0xf5ffff)
-      .lerp(mix.setHex(0x464e91), this.night)
-      .lerp(mix.setHex(0xffb876), twilight * 0.65)
-    cloud.color.multiplyScalar(1 - shade * 0.56).addScalar(this.flash * 0.66)
-    cloud.opacity = shade * 0.93
-    const flip = alt < -0.08 ? -1 : 1
+      .setHex(0xfffcf3)
+      .lerp(mix.setHex(0x283249), this.night)
+      .lerp(mix.setHex(0xf7b283), twilight * 0.57 * (1 - shade))
+    cloud.color.multiplyScalar(1.1 - shade * 0.87).addScalar(this.flash * 0.66)
+    cloud.opacity = 0.52 + shade * 0.47
     this.sun.position
-      .set(cos(angle) * 0.7, alt, -0.7)
-      .normalize()
-      .multiplyScalar(d * 0.7 * flip)
+      .copy(this.direction)
+      .multiplyScalar(d * 0.7)
       .add(pos)
-    this.sun.scale.setScalar(d * 0.27)
-    this.sun.material.color.setHex(flip < 0 ? 0xc5dbff : 0xffc566).multiplyScalar(2.3)
+    this.sun.scale.setScalar(d * (flip < 0 ? 0.042 : 0.071))
+    this.sun.material.color.setHex(flip < 0 ? 0xc5dbff : 0xffe2ab).multiplyScalar(2.3)
     this.sun.material.opacity = (1 - shade) * unit(abs(alt + 0.08) * 12)
     this.particles(t, s, camera, quality)
   }

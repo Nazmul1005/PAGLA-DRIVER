@@ -57,7 +57,7 @@ class Pool {
 }
 const scale = new T.Vector3()
 
-// The same beveled shell is used for car cabins, rickshaw canopies and people.
+// Beveled shells for vehicle bodies and garment hems.
 function shellGeometry() {
   const g = new T.CylinderGeometry(0.45, 0.53, 1, 8, 1, false, PI / 8)
   const p = g.attributes.position
@@ -71,10 +71,27 @@ function shellGeometry() {
   g.computeVertexNormals()
   return g
 }
-const coats = [0x208ec7, 0x7049a0, 0xff7835, 0xf2ca49, 0x96304d, 0x182439, 0x14857d, pearl]
+const coats = [0x2f7191, 0x754e7b, 0xc57242, 0xcfa743, 0x8b3347, 0x283544, 0x25746e, 0xede2ce]
 const cars = [pearl, steel, 0xe3a534, 0x3967ae, 0x0e8393, 0xb02442, carbon, 0x968fb8]
 const faces = [0x945e49, 0xc9805f, 0xf4c197, 0x724233]
-const joint = new T.Matrix4()
+
+// A soft shadow stays under each actor in shade, rain and low quality modes.
+function groundShade() {
+  const size = 48, pixels = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    const x = ((i % size) + 0.5) * 2 / size - 1, y = (Math.floor(i / size) + 0.5) * 2 / size - 1
+    pixels[i * 4 + 3] = 210 * Math.max(0, 1 - x ** 4 - y ** 4) ** 3
+  }
+  const map = new T.DataTexture(pixels, size, size)
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.needsUpdate = true
+  return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
+}
+
+function jacketGeometry() {
+  const profile = [[0, 0], [0.47, 0.02], [0.41, 0.36], [0.48, 0.75], [0.49, 0.86], [0.36, 0.95], [0.19, 1], [0, 1]]
+  return new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 10)
+}
 // Leave 1.5 m between bumpers and plan for 6 m/s² of deceleration.
 const followingSpeed = (lead, gap) => Math.sqrt(lead ** 2 + 12 * Math.max(0, gap - 1.5))
 const fleet = {
@@ -221,11 +238,18 @@ export class Life {
     this.box = new Pool(scene, 'Bodywork', box, paint, 2400)
     this.lamp = new Pool(scene, 'Running lights', box, this.lights, 800)
     this.shell = new Pool(scene, 'Fairings', shellGeometry(), paint, 950)
-    this.round = new Pool(scene, 'Wheels', new T.CylinderGeometry(0.5, 0.5, 1, 12), paint, 600)
+    this.round = new Pool(scene, 'Wheels', new T.CylinderGeometry(0.5, 0.5, 1, 16), paint, 760)
     this.rim = new Pool(scene, 'Cycle tires', new T.TorusGeometry(0.46, 0.042, 5, 16), paint, 288)
+    const cloth = new T.MeshStandardMaterial({ roughness: 0.94 })
+    this.jacket = new Pool(scene, 'Clothing', jacketGeometry(), cloth, 240)
+    this.figure = new Pool(scene, 'Heads and limbs', new T.SphereGeometry(0.5, 8, 6), cloth, 1300)
+    this.shade = new Pool(scene, 'Contact shadows', new T.PlaneGeometry(), groundShade(), 240)
+    for (const p of [this.shell, this.box, this.jacket, this.figure, this.round]) {
+      p.mesh.castShadow = p.mesh.receiveShadow = true
+    }
     this.sign = panel(scene, true)
     this.art = panel(scene, false)
-    this.pools = [this.box, this.lamp, this.shell, this.round, this.rim, this.sign, this.art].filter(Boolean)
+    this.pools = [this.box, this.lamp, this.shell, this.round, this.rim, this.jacket, this.figure, this.shade, this.sign, this.art].filter(Boolean)
     this.traffic = []
     this.bodies = new Map()
     this.scheduled = new Set()
@@ -334,6 +358,7 @@ export class Life {
       const slope = (height(c.x + dirX, c.z + dirZ) - height(c.x - dirX, c.z - dirZ)) / 2
       pose(origin, c.x, 0.012 + height(c.x, c.z), c.z, -c.yaw, slope)
       const close = d2 < near ** 2
+      if (close) this.shade.put(0xffffff, 0, 0.022, 0, c.width * 1.48, c.length * 1.36, 1, -PI / 2)
       this.tail = c.braking ? 0xff8792 : ruby
       if (c.kind === 'rickshaw') this.rickshaw(c.seed, close)
       else if (c.kind === 'bus') this.bus(c.seed, close)
@@ -349,20 +374,26 @@ export class Life {
     shell.put(glass, 0, 0.91 + h / 2, 0.1, 1.77, h, 2.9)
     box.put(carbon, 0, 0.77, 2.23, 1.67, 0.19, 0.22)
     lamp.put(this.tail, 0, 0.78, 2.34, 1.62, 0.096, 0.05)
-    lamp.put(milk, 0, 0.72, -2.01, 1.62, 0.084, 0.19)
+    for (const side of sides) lamp.put(milk, 0.63 * side, 0.72, -2.116, 0.43, 0.104, 0.19)
     if (!close) return
     box.put(carbon, 0, 0.18, 0, 1.77, 0.24, 3.93)
     shell.put(color, 0, 0.91 + h, 0.22, 1.58, 0.09, 2.19)
     box.put(glass, 0, 0.53, -2.23, 1.14, 0.23, 0.12)
     box.put(pearl, 0, 0.51, 2.26, 0.49, 0.19, 0.04)
     box.put(carbon, 0, 0.73, 2.24, 0.74, 0.16, 0.04)
+    box.put(pearl, 0, 0.43, -2.32, 0.49, 0.15, 0.03)
+    for (let i = 0; i < 3; i++) box.put(steel, 0, 0.48 + 0.062 * i, -2.303, 0.97, 0.014, 0.035)
     for (const s of sides) {
       box.put(carbon, 0.9 * s, 0.46, 0.02, 0.12, 0.32, 2.6)
       box.put(color, 0.99 * s, 1, -0.82, 0.23, 0.11, 0.19)
       box.put(carbon, 0.84 * s, 1.11, 0.15, 0.06, 0.49, 0.13)
+      box.put(color, 0.76 * s, 1.16, -1.01, 0.066, 0.72, 0.09, 0.61)
+      box.put(color, 0.76 * s, 1.16, 1.28, 0.11, 0.69, 0.19, -0.51)
+      box.put(steel, 0.91 * s, 0.95, 0.12, 0.045, 0.034, 2.58)
       for (const end of sides) {
         round.put(0x080c18, 0.904 * s, 0.35, 1.46 * end, 0.707, 0.23, 0.707, 0, 0, PI / 2)
         round.put(steel, 1.024 * s, 0.35, 1.46 * end, 0.47, 0.032, 0.47, 0, 0, PI / 2)
+        round.put(0x252628, 1.046 * s, 0.35, 1.46 * end, 0.32, 0.015, 0.32, 0, 0, PI / 2)
       }
     }
   }
@@ -388,6 +419,9 @@ export class Life {
     }
     if (!close) return
     for (let j = -4; j <= 4; j++) box.put(body, 0, 2.25, j, 2.53, 1.24, 0.082)
+    for (const h of [1.84, 2.62]) box.put(steel, 0, h, 0, 2.524, 0.038, 10.43)
+    for (let i = -2; i <= 2; i++) box.put(steel, 0, 1.19 + i * 0.078, 5.238, 1.36, 0.037, 0.023)
+    for (const z of [-2.5, 2.5]) box.put(body, 0, 3.256, z, 1.54, 0.13, 1.8)
     for (const side of sides) {
       box.put(body, side * 1.18, 2.21, 0, 0.16, 1.46, 10.45)
       box.put(carbon, side * 1.32, 2.38, -5.4, 0.23, 0.41, 0.13)
@@ -403,7 +437,7 @@ export class Life {
   }
   cng(close) {
     const { box, round, shell, lamp } = this,
-      green = 0x009653
+      green = 0x05784d
     shell.put(green, 0, 0.65, 0.14, 1.42, 0.72, 2.51)
     shell.put(glass, 0, 1.28, 0.17, 1.36, 0.73, 2.35)
     shell.put(0x1e2422, 0, 1.68, 0.24, 1.47, 0.29, 2.4)
@@ -416,6 +450,17 @@ export class Life {
     }
     round.put(carbon, 0, 0.24, -1.07, 0.5, 0.157, 0.5, 0, 0, PI / 2)
     if (!close) return
+    box.put(0x1b2525, 0, 1.29, -0.993, 1.19, 0.55, 0.045, 0.16)
+    box.put(0x637372, 0, 1.26, -1.027, 1.13, 0.035, 0.03, 0.16)
+    box.put(0x171b1c, -0.11, 1.18, -1.066, 0.52, 0.024, 0.025, 0.12, 0, 0.27)
+    box.put(steel, 0, 0.91, -1.107, 0.98, 0.055, 0.1)
+    box.put(0x233533, 0, 0.7, -1.122, 0.24, 0.25, 0.082)
+    box.put(0x0f5137, 0, 0.59, -1.154, 0.36, 0.12, 0.032)
+    for (const s of sides) {
+      box.put(0x292e2e, s * 0.29, 0.76, -1.075, 0.32, 0.19, 0.06)
+      box.put(0xf89f26, s * 0.488, 0.776, -1.05, 0.076, 0.089, 0.086)
+      box.put(steel, s * 0.11, 0.38, -1.064, 0.025, 0.27, 0.046, 0.19)
+    }
     shell.put(green, 0, 0.51, -1.1, 0.27, 0.12, 0.63, 0.3)
     box.put(0x06824d, 0, 0.73, 1.38, 0.56, 0.23, 0.03)
     for (let j = 0; j < 4; j++) box.put(0x153830, 0, 1.08 + j * 0.067, 1.365, 0.75, 0.033, 0.03)
@@ -428,9 +473,9 @@ export class Life {
     }
   }
   rickshaw(id, close) {
-    const { shell, box, rim } = this
-    const cloth = [0xff5048, 0x18a5ce, 0x00a453, 0xf23f73][mod(id, 4)],
-      brass = 0xffbc22
+    const { box, rim, figure, jacket } = this
+    const cloth = [0xb0312d, 0x1684a6, 0x26794b, 0xb91d56][mod(id, 4)],
+      brass = 0xc89027
     const frame = 0x23878a
     box.put(frame, 0, 0.44, 0.03, 0.11, 0.11, 2.09)
     box.put(brass, 0, 0.57, 0.68, 1.11, 0.35, 0.91)
@@ -464,19 +509,20 @@ export class Life {
     const phase = this.t * 5 + id
     const shirt = coats[id & 7],
       skin = faces[(id >> 2) & 3]
-    shell.put(shirt, 0, 1.17, -0.48, 0.46, 0.63, 0.3, PI - 0.22)
-    shell.put(skin, 0, 1.62, -0.6, 0.28, 0.31, 0.28)
+    jacket.put(shirt, 0, 0.86, -0.42, 0.425, 0.64, 0.31, -0.3)
+    figure.put(skin, 0, 1.568, -0.642, 0.215, 0.297, 0.235)
     box.put(steel, 0, 0.78, -0.95, 0.065, 0.92, 0.068, 0.14)
     box.put(steel, 0, 1.21, -0.88, 0.62, 0.051, 0.064)
     if (!close) return
-    shell.put(carbon, 0, 1.73, -0.59, 0.3, 0.13, 0.31)
+    figure.put(0x251b16, 0, 1.663, -0.634, 0.227, 0.165, 0.26)
     box.put(carbon, 0, 0.87, -0.42, 0.26, 0.12, 0.32)
     box.put(steel, 0, 0.64, -0.42, 0.062, 0.44, 0.062)
     for (const s of sides) {
       box.put(brass, s * 0.49, 1.1, 0.34, 0.059, 0.59, 0.068)
-      box.put(skin, s * 0.218, 1.27, -0.7, 0.12, 0.13, 0.46, -0.29)
+      figure.put(shirt, s * 0.194, 1.29, -0.65, 0.119, 0.138, 0.33, -0.43)
+      figure.put(skin, s * 0.202, 1.226, -0.824, 0.094, 0.09, 0.25)
       const foot = 0.38 + s * 0.139 * sin(phase)
-      box.put(
+      figure.put(
         carbon,
         s * 0.119,
         0.78 + (foot - 0.38) * 0.45,
@@ -486,7 +532,7 @@ export class Life {
         0.37,
         0.45 - s * 0.39 * sin(phase),
       )
-      box.put(skin, s * 0.119, foot + 0.15, -0.64, 0.118, 0.36, 0.13, -0.23 + s * 0.26 * cos(phase))
+      figure.put(skin, s * 0.119, foot + 0.15, -0.64, 0.118, 0.36, 0.13, -0.23 + s * 0.26 * cos(phase))
       box.put(steel, s * 0.119, foot, -0.64, 0.16, 0.084, 0.255)
     }
   }
@@ -594,44 +640,58 @@ export class Life {
               d2 = (cx - x) ** 2 + (cz - z) ** 2
             if (d2 > range * range) continue
             pose(origin, cx, height(cx, cz), cz, axis ? (-dir * PI) / 2 : dir > 0 ? PI : 0)
-            const step = sin(t * speed * 4.66 + id)
-            this.walker(step, id, d2 < 55 * 55)
+            const stridePhase = t * speed * 4.66 + id
+            this.walker(sin(stridePhase), id, d2 < 55 * 55, cos(stridePhase))
           }
         }
       }
     }
   }
-  walker(step, id, near) {
-    const { box, shell } = this
+  walker(step, id, near, swing = 0) {
+    const { shell, jacket, figure } = this
     const top = coats[id & 7],
       skin = faces[(id >> 1) & 3],
       wrap = id & 1,
       cloth = coats[(id + 3) & 7]
-    const hip = 0.82 + 0.04 * (1 - step * step)
-    shell.put(top, 0, hip + 0.32, 0, 0.47, 0.67, 0.34, PI)
-    shell.put(skin, 0, hip + 0.84, 0, 0.28, 0.31, 0.3)
+    const hip = 0.86 + 0.038 * (1 - step * step) + ((id & 3) - 1) * 0.018
+    const pants = [0x1d2430, 0x52473d, 0x344458, 0x282a31][(id >> 3) & 3]
+    const hair = 0x211b1a, scarf = (id & 3) === 1
+    shell.put(wrap ? cloth : pants, 0, hip, 0, 0.354, 0.19, 0.247)
+    jacket.put(top, 0, hip - 0.015, 0, wrap ? 0.389 : 0.434, 0.63, 0.287, -0.047, step * 0.14)
+    figure.put(skin, 0, hip + 0.728, -0.041, 0.194, 0.272, 0.217)
+    figure.put(hair, 0, hip + 0.811, -0.021, 0.216, 0.161, 0.235)
     if (wrap) {
-      shell.put(cloth, 0, hip - 0.25, 0, 0.5, 0.82, 0.42)
-      box.put(0xffbc22, 0, hip - 0.61, 0, 0.46, 0.045, 0.392)
+      shell.put(cloth, 0, hip - 0.29, 0, 0.421, 0.79, 0.412)
+      if (near) shell.put(0xbf994d, 0, hip - 0.645, 0, 0.43, 0.025, 0.425)
     }
     if (near) {
-      shell.put(carbon, 0, hip + 0.94, 0.02, 0.31, 0.16, 0.32)
-      if ((id & 3) === 1) {
-        shell.put(cloth, 0, hip + 0.85, 0.092, 0.373, 0.43, 0.28)
-        box.put(cloth, 0.006, hip + 0.35, -0.174, 0.18, 0.78, 0.062, 0, 0, 0.5)
-        box.put(cloth, 0.195, hip + 0.272, 0.176, 0.235, 0.94, 0.088, 0.1)
+      this.shade.put(0xffffff, 0, 0.028, 0, 0.86, 1.22, 1, -PI / 2)
+      figure.put(skin, 0, hip + 0.602, -0.027, 0.127, 0.196, 0.138)
+      figure.put(hair, 0, hip + 0.763, 0.034, 0.199, 0.202, 0.136)
+      figure.put(skin, 0, hip + 0.713, -0.145, 0.035, 0.066, 0.037)
+      if (scarf) {
+        figure.put(cloth, 0, hip + 0.74, 0.037, 0.258, 0.36, 0.222)
+        figure.put(cloth, 0, hip + 0.376, -0.135, 0.131, 0.748, 0.066, 0, 0, 0.45)
+        figure.put(cloth, 0.105, hip + 0.24, 0.13, 0.191, 0.87, 0.09, 0.14)
       }
-      if ((id & 7) === 4) shell.put(pearl, 0, hip + 0.99, 0, 0.3, 0.13, 0.3)
+      if ((id & 7) === 4) shell.put(pearl, 0, hip + 0.844, -0.014, 0.224, 0.1, 0.233)
     }
     for (const s of sides) {
-      const a = step * s * (wrap ? 0.17 : 0.36)
-      pose(joint, 0.104 * s, hip, 0, 0, a).premultiply(origin)
-      box.put(carbon, 0, -0.4, 0, 0.156, 0.83, 0.18, 0, 0, 0, joint)
+      // Plant each shoe during the stride and bend the knee on the return stroke.
+      const stride = step * s * (wrap ? 0.204 : 0.294)
+      const lift = Math.max(0, -swing * s) ** 2 * 0.115
+      const ankle = 0.087 + lift, knee = (ankle + hip) / 2
+      const bend = stride * 0.5 - 0.047 - lift * 1.35
+      const legX = 0.091 * s, legH = (hip - ankle) / 2
+      if (!wrap) figure.put(pants, legX, (hip + knee) / 2, bend / 2, 0.166, 0.54, 0.188, -Math.atan2(bend, legH))
+      figure.put(pants, legX, (knee + ankle) / 2, (stride + bend) / 2, 0.132, 0.52, 0.144, Math.atan2(bend - stride, legH))
       if (!near) continue
-      box.put(steel, 0, -0.793, -0.052, 0.16, 0.126, 0.31, 0, 0, 0, joint)
-      pose(joint, s * 0.257, hip + 0.55, 0, 0, -a).premultiply(origin)
-      box.put(top, 0, -0.24, 0, 0.122, 0.55, 0.16, 0, 0, 0, joint)
-      box.put(skin, 0, -0.57, -0.034, 0.115, 0.15, 0.135, 0.2, 0, 0, joint)
+      figure.put(hair, legX, ankle - 0.031, stride - 0.051, 0.132, 0.112, 0.274, -lift * 1.54)
+      figure.put(0x312624, s * 0.042, hip + 0.749, -0.138, 0.027, 0.012, 0.016)
+      const elbow = -stride * 0.49 + 0.042, hand = -stride - 0.093
+      figure.put(top, s * 0.205, hip + 0.392, elbow / 2, 0.131, 0.374, 0.142, -Math.atan2(elbow, 0.31))
+      figure.put(wrap ? top : skin, s * 0.227, hip + 0.133, (elbow + hand) / 2, 0.101, 0.348, 0.106, Math.atan2(elbow - hand, 0.25))
+      figure.put(skin, s * 0.224, hip - 0.018, hand, 0.084, 0.144, 0.089)
     }
   }
 }

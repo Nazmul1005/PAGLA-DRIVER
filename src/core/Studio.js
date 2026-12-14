@@ -20,28 +20,31 @@ export function studio(scene) {
         pixels[offset + 3] = half(1)
       }
   }
+  // Cool overhead skylight, warm concrete at the horizon, dark pavement below.
   for (let j = 0; j < height; j++) {
     const sky = Math.max(0, (j - 128) / 128)
-    const light = j < 128 ? 0.027 : 0.17 + 0.61 * sky
-    panel(0, j, width, 1, light * 0.6, light * 0.75, light)
+    const light = 0.015 + 0.09 * (j / 128) ** 4
+    if (j < 128) panel(0, j, width, 1, light, light * 0.93, light * 0.85)
+    else panel(0, j, width, 1, 1.5 - sky, 1.58 - sky * 0.82, 1.69 - sky * 0.55)
   }
   for (let i = 0; i < 32; i++) {
     const x = i * 16,
       h = 26 + ((i * 53) % 61)
-    panel(x, 120, 15, h, 0.013, 0.019, 0.041)
+    const sunlit = i % 5 < 2
+    if (sunlit) panel(x, 123, 16, h, 0.63, 0.54, 0.44)
+    else panel(x, 123, 16, h, 0.036, 0.05, 0.069)
     for (let y = 136; y < 115 + h; y += 6) {
-      if ((y + i * 17) % 5 < 2) panel(x + 2, y, 11, 2, 0.6, 1.5, 2.6)
+      if ((y + i * 17) % 5 < 2) panel(x + 2, y, 12, 3, 0.33, 0.49, 0.63)
+      else panel(x + 1, y, 13, 4, 0.017, 0.022, 0.026)
     }
   }
   for (let i = 0; i < 4; i++) {
     const x = i * 128
-    panel(x + 4, 126, 48, 5, 2.4, 4, 7.5)
-    panel(x + 61, 120, 7, 56, 7.1, 0.39, 2.25)
-    panel(x + 68, 120, 2, 56, 8, 3.1, 4)
-    panel(x + 82, 133, 30, 28, 0.52, 3, 5.5)
-    panel(x + 21, 148, 28, 6, 5, 4.5, 4.4)
-    panel(x + 5, 196, 89, 12, 4, 4.8, 6.2)
-    panel(x + 92, 104, 19, 10, 0.52, 0.86, 1.8)
+    panel(x + 6, 131, 41, 2, 3.1, 2.6, 1.95)
+    panel(x + 50, 126, 4, 58, 0.96, 0.91, 0.84)
+    panel(x + 75, 127, 20, 64, 1.45, 1.72, 2.12)
+    panel(x + 90, 131, 2, 62, 4.4, 4.2, 3.9)
+    panel(x + 4, 196, 86, 7, 2.5, 2.9, 3.5)
   }
   const map = new T.DataTexture(pixels, width, height, T.RGBAFormat, T.HalfFloatType)
   map.mapping = T.EquirectangularReflectionMapping

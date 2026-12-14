@@ -32,7 +32,7 @@ export class Markers {
     bar(beam, 0, 0.3, gateRadius * 2, 0.6, 1.6)
     bar(solid, 0, 0.03, gateRadius * 2, 0.035, 0.23)
   }
-  update(race, dt, visible) {
+  update(race, dt, visible, night) {
     this.gate.visible = !!race && visible
     if (this.gate.visible) {
       const [x, z] = race.point,
@@ -52,7 +52,7 @@ export class Markers {
       bot.root.visible = visible && !!r
       if (!bot.root.visible) return
       pose(bot.root, r)
-      bot.update(r, dt, false)
+      bot.update(r, dt, false, night)
     })
   }
 }

@@ -49,14 +49,14 @@ export class Rig {
     let f = opt.fov + fast * 12
     if (mode === 'home' || mode === 'garage') {
       const garage = mode === 'garage',
-        angle = garage ? time * 0.2 + this.look : 0.64 + 0.027 * sin(time * 0.31),
-        distance = (garage ? 9.3 : 8.1) * Math.max(1, 1.68 / wide)
+        angle = garage ? time * 0.2 + this.look : 0.72 + 0.044 * sin(time * 0.26),
+        distance = (garage ? 9.3 : 8.5) * Math.max(1, 1.68 / wide)
       const tx = sin(angle),
         tz = cos(angle)
-      pos.set(x - tx * distance, y + (garage ? 1.78 : 1.26 + 0.06 * cos(time * 0.31)), z + tz * distance)
-      const offset = distance * (garage ? 0.116 : 0.1) * wide
-      aim.set(x - tz * offset, y + (garage ? 1.1 : 1.43), z - tx * offset)
-      f = 36
+      pos.set(x - tx * distance, y + (garage ? 1.45 : 1.02 + 0.06 * cos(time * 0.26)), z + tz * distance)
+      const offset = distance * (garage ? 0.106 : 0.082) * wide
+      aim.set(x - tz * offset, y + (garage ? 1.04 : 1.18), z - tx * offset)
+      f = garage ? 33 : 31
     } else if (mode === 'tour') {
       const stop = Math.floor(this.elapsed / 10) % 5,
         t = this.elapsed % 10

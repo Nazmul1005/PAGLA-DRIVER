@@ -2,7 +2,7 @@ import * as T from 'three'
 import { city } from './Bangladesh.js'
 
 // One texture for masonry, painted shop signs, street-level interiors, adverts and vegetation.
-const paints = ['#e3d7bd', '#c49178', '#f9dfb3', '#c1d4cb', '#acd3de', '#daa195', '#dbd5cc', '#d1b58c']
+const paints = ['#d4c7b2', '#b1775e', '#dbbc94', '#a5b8af', '#7a939c', '#a67668', '#c5c1ba', '#c3ad8e']
 const shops = [
   ['#b62617', 'মায়ের দোয়া হোটেল', 'ভাত   •   মাছ   •   ভর্তা'],
   ['#126746', 'সেবা ফার্মেসি', 'দিন রাত ২৪ ঘণ্টা খোলা'],
@@ -48,8 +48,109 @@ export function cityAtlas(random) {
     fn()
     c.restore()
   }
-  const merchandise = ['#d5ad59', '#ce4825', '#498774', '#acbe6b', '#cfdae0', '#95aac4', '#f1e5bc']
+  const merchandise = ['#b7955a', '#9f4b33', '#476861', '#6c794e', '#bcc4c2', '#646e7c', '#e0d5aa']
   const paint = () => merchandise[Math.floor(random() * merchandise.length)]
+  // Eight distinct businesses share the same area once used by four shelf patterns.
+  // Paint in storefront proportions before packing the interiors side by side.
+  function storefront(i) {
+    c.scale(0.5, 1)
+    const warm = i === 0 || i === 3 || i === 7
+    const light = warm ? '#ffe2a2' : '#e3f4fa'
+    rect(shade(0, 0, 0, 256, '#080c0f', warm ? '#9d7451' : '#626a68', '#1a2122'), 0, 0, 512, 256)
+    // A recessed entrance and reflected light on the floor.
+    const door = [274, 92, 202, 345, 278, 47, 192, 250][i]
+    rect('#11191b', door, 49, 100, 146)
+    rect(shade(0, 190, 0, 256, '#433d33', '#a2937d'), 0, 190, 512, 66)
+    for (let x = 18; x < 512; x += 100) rect('#1c222452', x, 190, 2, 66)
+    if (i === 0 || i === 7) {
+      // Pendant lamps, a chalkboard, stools and a brass tea urn.
+      rect('#6b543c', 25, 52, 133, 98)
+      rect('#173232', 29, 57, 125, 88)
+      for (let y = 67; y < 140; y += 12) {
+        rect('#ead9b3', 39, y, 36 + random() * 42, 3)
+        rect('#c3956b', 126, y, 18, 3)
+      }
+      for (const x of i === 0 ? [106, 218, 405] : [165, 369]) {
+        rect('#1d2120', x - 1, 0, 2, 53)
+        const halo = c.createRadialGradient(x, 65, 0, x, 65, 79)
+        halo.addColorStop(0, '#ffc676bf')
+        halo.addColorStop(1, '#ff902600')
+        rect(halo, x - 80, 0, 160, 145)
+        dot('#35251d', x, 57, 13)
+        rect(light, x - 15, 61, 30, 6)
+      }
+      rect('#473025', 12, 154, 226, 68)
+      for (let x = 22; x < 235; x += 15) rect('#b270415c', x, 158, 8, 60)
+      rect('#c5ab8a', 9, 147, 233, 10)
+      for (const x of [53, 121, 368, 441]) {
+        rect('#251f19', x, 189, 34, 8)
+        for (const j of [0, 30]) rect('#241d19', x + j, 197, 4, 38)
+      }
+      rect('#312826', 347, 157, 128, 11)
+      rect('#271e1c', 410, 168, 7, 55)
+      if (i === 7) {
+        rect(shade(171, 0, 215, 0, '#714322', '#ffe3ad', '#895c34'), 171, 93, 44, 54)
+        rect('#e6b05f', 167, 91, 52, 5)
+        for (let j = 32; j < 164; j += 18) rect('#ddd0bf', j, 130, 13, 17)
+      }
+    } else if (i === 5) {
+      // Hanging lengths of fabric with vertical folds and a woven border.
+      for (let x = 161; x < 490; x += 29) {
+        rect(paint(), x, 55, 29, 151)
+        rect(shade(x, 0, x + 29, 0, '#160f1599', '#ffffff22', '#2518186f'), x, 55, 29, 151)
+        rect('#c99f54', x, 184, 27, 6)
+      }
+    } else if (i === 6 || i === 3) {
+      // Tiered fruit crates or trays behind the sweet counter.
+      for (let y = 94; y < 204; y += 36)
+        for (let x = 16; x < 490; x += 82) {
+          if (x > door - 48 && x < door + 88) continue
+          const fill = (i === 6 ? ['#b5351b', '#6e9737', '#e2a82e'] : ['#deb270', '#e19b36', '#fff6dd'])[Math.floor(random() * 3)]
+          rect('#31251d', x, y - 5, 80, 33)
+          for (let j = 0; j < 28; j++) {
+            const u = x + 7 + random() * 64, v = y + random() * 22
+            dot('#372711', u, v + 2, 7)
+            dot(fill, u, v, 6)
+            dot('#fff6c250', u - 2, v - 2, 2)
+          }
+          rect('#846040', x, y + 22, 80, 10)
+          rect('#f0dbad', x + 28, y + 21, 20, 10)
+        }
+    } else {
+      // Medicine cartons, handset displays or stacks of books.
+      for (let y = 69; y < 192; y += 32) {
+        for (let x = 18; x < 490; x += i === 4 ? 9 : 21) {
+          if (x > door - 18 && x < door + 102) continue
+          const h = 13 + random() * 14
+          rect(i === 1 ? '#b8c3bd' : i === 2 ? '#131d25' : paint(), x, y - h, i === 4 ? 7 : 17, h)
+          if (i === 1) rect(paint(), x, y - 8, 17, 4)
+          if (i === 2) rect(paint(), x + 2, y - h + 2, 13, h - 6)
+        }
+        rect('#21272a', 15, y, 482, 5)
+      }
+      rect(i === 1 ? '#28615b' : '#484743', 216, 149, 268, 71)
+      rect('#aca897', 211, 145, 276, 6)
+      if (i === 1) {
+        rect('#defaff', 330, 175, 48, 12)
+        rect('#defaff', 345, 164, 17, 34)
+      }
+    }
+    for (const x of [35, 310]) rect(light, x, 24, 155, 4)
+    if (i === 2 || i === 7) {
+      const left = i === 2 ? 0 : 380
+      rect(shade(left, 0, left + 132, 0, '#172021', '#666964', '#343c3d'), left, 0, 132, 230)
+      for (let y = 0; y < 230; y += 7) rect('#11191b9c', left, y, 132, 2)
+    }
+    // Darkened glass, aluminum jambs and a soft shadow beneath the awning.
+    rect(shade(0, 0, 0, 240, '#070b11da', '#2b445934', '#19232884', '#10141682'), 0, 0, 512, 256)
+    for (const x of [5, door, door + 100, 500]) {
+      rect('#181d20', x, 0, 9, 241)
+      rect('#818787', x + 7, 9, 2, 229)
+    }
+    rect('#bfc9c8', door + 77, 102, 4, 47)
+    rect('#232a2b', 0, 239, 512, 17)
+    rect('#7f786b', 0, 242, 512, 3)
+  }
   const localProduct = {
     dhaka: 'বাকরখানি',
     chattogram: 'মেজবানি খাবার',
@@ -65,31 +166,42 @@ export function cityAtlas(random) {
     cell(i * 256, 0, 256, 1024, () => {
       rect(paints[i], 0, 0, 256, 1024)
       if (i === 1 || i === 5) {
-        rect('#b16c54', 0, 0, 256, 1024)
         for (let j = 0; j < 256; j++)
           for (let k = -1; k < 26; k++) {
-            rect(random() > 0.45 ? '#8d382867' : '#fda87467', 10 * k + 5 * (j % 2), j * 4, 9.5, 3.5)
+            rect(random() > 0.45 ? '#733d3467' : '#d48c6767', 10 * k + 5 * (j % 2), j * 4, 9.5, 3.5)
           }
       }
       for (let y = 0; y < 1024; y += 64) {
-        rect(shade(0, y, 0, y + 52, '#14202069', '#15202800'), 0, y, 256, 52)
-        rect('#f6f2e6b0', 0, y, 256, 2)
+        rect(shade(0, y, 0, y + 35, '#10161cff', '#18202530', '#15202800'), 0, y, 256, 35)
+        rect('#f6f2e676', 0, y, 256, 2)
         for (let b = 0; b < 4; b++) {
           const x = 64 * b,
-            office = i === 4,
+            office = i === 4 || i === 6,
             balcony = !office && b === i % 4
-          const u = x + (office ? 2 : 10),
-            w = office ? 60 : 44,
-            top = y + (office ? 6 : 13),
-            h = office ? 52 : 34
-          const glass = random() > 0.87 ? '#ffe189' : random() > 0.5 ? '#244251' : '#427078'
-          rect('#182223ad', u - 2, top - 2, w + 4, h + 5)
-          rect(shade(0, top, 0, top + h, '#141e26', glass), u, top, w, h)
-          rect('#e6e5cf54', u + 2, top + 2, random() * w * 0.6, h - 3)
-          rect('#2c3034', u + w * 0.5, top, 1.5, h)
+          const w = [40, 30, 48, 36, 61, 38, 56, 44][i],
+            u = x + (64 - w) / 2,
+            top = y + (office ? 5 : 12),
+            h = office ? (i === 4 ? 53 : 42) : 34
+          const warm = random() > 0.87
+          const glass = warm ? '#ecc588' : random() > 0.5 ? '#58727f' : '#33434a'
+          rect('#1c2022ad', u - 2, top - 2, w + 4, h + 5)
+          rect(shade(0, top, 0, top + h, '#0f171b', glass, warm ? '#90754e' : '#172326'), u, top, w, h)
+          if (random() > 0.6) {
+            const length = random() * h * 0.8
+            rect('#d0cbb87a', u + 1, top + 1, w - 2, length)
+            for (let j = 3; j < length; j += 3) rect('#101e2240', u + 1, top + j, w - 2, 1)
+          } else if (random() > 0.55) {
+            rect('#ddd4bd47', u + 1, top + 1, random() * w * 0.4, h - 2)
+          }
+          // Narrow glazing bars and deep shadow directly below each lintel.
+          rect('#1b2629', u + w * 0.5, top, 1.5, h)
+          rect('#1b2629', u, top + 8, w, 1.6)
+          rect(shade(0, top, 0, top + 10, '#04080cd4', '#0c111800'), u, top, w, 10)
+          rect('#e4e6de5e', u, top + h, w, 1)
           if (!office) {
-            for (let j = 0; j < 4; j++) rect('#22252090', u, top + 6 + j * 7, w, 1.5)
+            if (i % 2) for (let j = 0; j < 4; j++) rect('#171b1aba', u, top + 8 + j * 7, w, 1)
             rect('#e8dabb', u - 3, top - 4, w + 6, 2)
+            rect(shade(0, top + h, 0, top + h + 10, '#2925229c', '#25232000'), u - 2, top + h + 2, w + 4, 8)
             if (random() < 0.32) {
               // Split AC cabinet with fan, hose and bracket.
               rect('#4441349e', x + 42, y + 46, 21, 15)
@@ -100,8 +212,9 @@ export function cityAtlas(random) {
             }
           }
           if (balcony) {
-            rect('#352e27', x, y + 6, 63, 53)
-            rect('#527677', x + 8, y + 11, 40, 40)
+            rect(shade(0, y + 6, 0, y + 59, '#151717', '#534739'), x, y + 6, 63, 53)
+            rect('#37494d', x + 8, y + 12, 40, 40)
+            rect('#191d1f', x + 28, y + 12, 2, 40)
             for (let k = 0; k < 9; k++) rect('#c2c1ba', x + k * 7, y + 33, 1, 21)
             rect('#e5dcc4', x, y + 32, 63, 2)
             rect('#ece2d3', x, y + 53, 63, 5)
@@ -109,9 +222,18 @@ export function cityAtlas(random) {
               for (let j = 0; j < 3; j++) rect(paint(), x + 6 + 16 * j, y + 31, 13, 10 + random() * 11)
           }
         }
-        for (let j = 0; j < 18; j++) rect('#352c200f', random() * 256, y, 1 + random() * 4, random() * 62)
+        for (let j = 0; j < 38; j++) rect('#352c201d', random() * 256, y, 1 + random() * 3, random() * 48)
         rect('#42352c59', 0, y + 61, 256, 3)
       }
+      if (i !== 4) {
+        // Drainpipe, brackets and streaking on the adjacent plaster.
+        const x = i % 2 ? 64 : 192
+        rect(shade(x - 5, 0, x + 9, 0, '#0f0e0b00', '#1516199d', '#14141200'), x - 5, 0, 14, 1024)
+        rect('#70736c', x, 0, 3, 1024)
+        rect('#b5b6a4', x, 0, 1, 1024)
+        for (let y = 39; y < 1024; y += 64) rect('#414245', x - 1, y, 5, 2)
+      }
+      rect(shade(0, 0, 256, 0, '#1b1f235e', '#00000000', '#111b1f26'), 0, 0, 256, 1024)
       rect(shade(0, 760, 0, 1024, '#272d3000', '#1521256a'), 0, 760, 256, 264)
     })
     cell((i % 4) * 512, 1024 + Math.floor(i / 4) * 128, 512, 128, () => {
@@ -120,36 +242,13 @@ export function cityAtlas(random) {
       rect('#fff2c2', 8, 6, 496, 3)
       rect('#fff2c2', 8, 119, 496, 3)
       const label = i === 7 ? city.bn + ' চা ঘর' : name
+      text(label, 259, 56, 60, '#19120eb8', 466)
       text(label, 256, 52, 60, i === 3 ? '#4a2310' : '#fff9d6', 466)
       text(i === 7 ? localProduct : description, 256, 99, 24, i === 3 ? '#571703' : '#fff', 446)
+      rect(shade(0, 0, 0, 128, '#110f0db0', '#fff5c009', '#0b121735'), 0, 0, 512, 128)
+      for (const x of [17, 495]) for (const y of [16, 112]) dot('#b7b3a1', x, y, 3)
     })
-    if (i < 4)
-      cell((i % 2) * 512, 1536 + Math.floor(i / 2) * 256, 512, 256, () => {
-        rect(shade(0, 0, 0, 256, '#120f0a', '#625248', '#191a21'), 0, 0, 512, 256)
-        for (let y = 45; y < 208; y += 39) {
-          for (let x = 0; x < 512; x += 14) {
-            const h = 12 + random() * 23
-            if (i === 2) dot(paint(), x, y + 21, 6 + random() * 3)
-            else rect(paint(), x, y + 34 - h, 12, h)
-          }
-          rect('#292322', 0, y + 34, 512, 6)
-          rect('#c1a36d', 0, y + 34, 512, 1)
-        }
-        rect('#151a21', 190, 28, 126, 229)
-        rect('#514139', 201, 42, 100, 187)
-        rect('#261e1b', 230, 47, 63, 183)
-        for (let x = 0; x < 512; x += 160) {
-          rect('#fff4d0', x + 19, 15, 119, 5)
-          rect('#161e23', x, 0, 9, 256)
-          rect('#fef6c62f', x + 16, 34, 34, 222)
-        }
-        if (i === 3)
-          for (let j = 0; j < 40; j++) {
-            rect('#617379', 0, j * 6, 190, 6)
-            rect('#3c474b', 0, j * 6, 190, 2)
-          }
-        rect('#252325', 0, 240, 512, 16)
-      })
+    cell((i % 4) * 256, 1536 + Math.floor(i / 4) * 256, 256, 256, () => storefront(i))
     if (i < 4)
       cell(i * 512, 1280, 512, 256, () => {
         const bg = ['#006a4e', '#c9351c', '#103a75', '#f1b539'][i]
@@ -193,36 +292,35 @@ export function cityAtlas(random) {
   for (let i = 0; i < 3; i++)
     cell(1024 + 256 * i, 1536, 256, 256, () => {
       const palette = [
-        ['#31401e', '#478738', '#bc4a1f', '#ff6437'],
-        ['#19352c', '#357135', '#599439', '#a1c647'],
-        ['#0f2921', '#295630', '#397337', '#72a640'],
+        ['#192718', '#355127', '#7f6729', '#bd512b'],
+        ['#101f19', '#263f20', '#4d6f35', '#88a14e'],
+        ['#11211c', '#233e24', '#365c2c', '#668542'],
       ][i]
       function grow(x, y, len, a, n) {
         const u = Math.max(14, Math.min(241, x + len * Math.sin(a))),
           v = Math.max(14, y - len * Math.cos(a))
-        c.strokeStyle = n > 3 ? '#543335' : '#342c32'
-        c.lineWidth = 0.4 + n * n * 0.3
+        c.strokeStyle = n > 3 ? '#4e4133' : '#312d28'
+        c.lineWidth = 0.3 + n * n * 0.32
         c.beginPath()
         c.moveTo(x, y)
-        c.lineTo(u, v)
+        c.quadraticCurveTo((x + u) / 2 + (random() - 0.5) * len * 0.19, (y + v) / 2, u, v)
         c.stroke()
         if (n) {
           for (const side of [-1, 0, 1])
             grow(u, v, len * (0.62 + random() * 0.12), a * 0.68 + side * (0.46 + 0.65 * random()), n - 1)
         } else {
-          for (let k = 0; k < 22; k++) {
-            const dx = random() * 23 - 11,
-              dy = random() * 23 - 11
-            dot(
-              palette[Math.min(3, Math.floor((1 - v / 256 - dy / 20 + random()) * 1.75))] || palette[0],
-              u + dx,
-              v + dy,
-              1 + random() * 3,
-            )
+          const size = 6 + random() * 9
+          for (let k = 0; k < 36; k++) {
+            const dx = size * (random() * 2 - 1), dy = size * (random() * 1.7 - 0.85)
+            const light = 0.74 - v / 250 - dy / 32 + 0.6 * random()
+            c.fillStyle = palette[Math.min(3, Math.max(0, Math.floor(4 * light)))]
+            c.beginPath()
+            c.ellipse(u + dx, v + dy, 1.5 + random() * 2.4, 0.8 + random(), random() * Math.PI, 0, 2 * Math.PI)
+            c.fill()
           }
         }
       }
-      grow(128, 256, i === 2 ? 81 : 74, 0, 5)
+      grow(128, 256, i === 2 ? 78 : 69, 0, 5)
     })
   cell(1792, 1536, 256, 256, () => {
     c.lineWidth = 9

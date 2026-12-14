@@ -3,42 +3,52 @@ import { pass, uniform, uv, vec2, float, perspectiveDepthToViewZ } from 'three/t
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { studio } from './Studio.js'
 import { height, parking, tunnel } from '../world/Layout.js'
+const warm = new T.Color(0xffb479), moon = new T.Color(0x99baff)
 export class Effects {
   constructor(scene) {
     this.scene = scene
-    this.hemi = new T.HemisphereLight(0xc5ddff, 0x826aca, 0.85)
+    this.hemi = new T.HemisphereLight(0xc9dfff, 0x796e5e, 0.85)
     this.sun = new T.DirectionalLight(0xa0eaff, 1.35)
     this.sun.castShadow = true
-    Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 0.3, far: 125 })
+    Object.assign(this.sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 0.5, far: 200 })
     this.sun.shadow.camera.updateProjectionMatrix()
-    this.sun.shadow.normalBias = 0.018
-    this.sun.shadow.bias = -0.00045
+    this.sun.shadow.normalBias = 0.035
+    this.sun.shadow.bias = -0.00017
+    this.sun.shadow.radius = 1.6
     this.sun.shadow.mapSize.set(1024, 1024)
-    this.pink = new T.PointLight(0xff197a, 34, 14)
-    this.beam = new T.SpotLight(0xc3f6ff, 630, 66, 0.54, 0.75, 1.6)
-    scene.add(this.sun, this.sun.target, this.hemi, this.pink, this.beam, this.beam.target)
+    this.tail = new T.PointLight(0xff240b, 0, 4)
+    this.beam = new T.SpotLight(0xfff5de, 630, 66, 0.49, 0.68, 1.6)
+    scene.add(this.sun, this.sun.target, this.hemi, this.tail, this.beam, this.beam.target)
     studio(scene)
   }
-  lights(s, sky, hour) {
+  lights(s, sky, tour) {
     const { x, z, yaw } = s,
       y = height(x, z),
       a = Math.sin(yaw),
       b = Math.cos(yaw),
       night = sky.night,
       day = 1 - night
-    this.scene.environmentIntensity = 0.78 + day * 0.35
-    this.sun.position.set(x + Math.cos((hour * Math.PI) / 12) * 34, y + 34, z + 21)
-    this.sun.target.position.set(x, y, z)
-    this.sun.color.setHex(day > 0.55 ? 0xffe0be : 0x87d9ff)
-    this.sun.intensity = (1.42 + day * 2.6) * (1 - sky.rain * 0.7) + sky.flash * 3
-    this.hemi.intensity = 0.87 + day * 1.44 + sky.flash * 6
-    this.pink.position.set(x - 3.5 * b, y + 2, z - 3.5 * a)
-    this.pink.intensity = night * 25
-    this.beam.position.set(x + 2.26 * a, y + 0.72, z - 2.26 * b)
-    this.beam.target.position.set(x + 14 * a, y - 0.65, z - 14 * b)
-    this.beam.intensity = night * 556 + 65
-    if (tunnel(x, z) || parking(x, z)) {
-      this.beam.intensity = 700
+    const { direction, cover, flash } = sky
+    const sunHeight = Math.max(0, direction.y)
+    this.scene.environmentIntensity = 0.23 + day * (0.72 - 0.23 * cover)
+    // Keep the local shadow map over the street ahead, even on elevated roads.
+    if (tour) this.sun.target.position.set(tour.x, height(tour.x, tour.z), tour.z)
+    else this.sun.target.position.set(x + 10 * a, y, z - 10 * b)
+    this.sun.position.copy(direction)
+    this.sun.position.y = Math.max(0.16, direction.y)
+    this.sun.position.normalize().multiplyScalar(105).add(this.sun.target.position)
+    this.sun.color.setHex(0xfff5e4).lerp(warm, (1 - sunHeight) ** 2).lerp(moon, night)
+    this.sun.intensity = (0.57 * night + day * (1.25 + 3.1 * sunHeight)) * (1 - cover * 0.93) + flash * 3
+    this.hemi.intensity = 0.43 + day * (1.01 + 0.4 * cover) + flash * 5
+    const lamps = Math.max(night, sky.rain * 0.72)
+    this.tail.position.set(x - 2.36 * a, y + 0.5, z + 2.36 * b)
+    this.tail.intensity = tour ? 0 : (0.02 + lamps * 0.18) * (1 + 3.4 * (s.brake || 0))
+    this.beam.position.set(x + 2.26 * a, y + 0.68, z - 2.26 * b)
+    this.beam.target.position.set(x + 16 * a, height(x + 16 * a, z - 16 * b) - 0.35, z - 16 * b)
+    this.beam.intensity = tour ? 0 : lamps * 550
+    if (!tour && (tunnel(x, z) || parking(x, z))) {
+      this.beam.intensity = 580
+      this.scene.environmentIntensity = 0.24
       this.sun.intensity = 0.08
       this.hemi.intensity = 0.47
     }
@@ -47,7 +57,7 @@ export class Effects {
     this.post = new T.PostProcessing(renderer)
     const main = pass(this.scene, camera),
       image = main.getTextureNode(),
-      glow = bloom(image, 0.29, 0.34, 0.98)
+      glow = bloom(image, 0.17, 0.3, 1.13)
     // Four extra color samples. Vary the radius by view depth in the garage and speed on the road.
     this.focus = uniform(0)
     this.streak = uniform(0)

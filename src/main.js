@@ -84,8 +84,13 @@ async function init() {
     const shadowsOn = shadows && !safe
     if (fx.sun.castShadow !== shadowsOn) {
       fx.sun.castShadow = shadowsOn
-      roads.wet.needsUpdate = true
-      roads.dry.needsUpdate = true
+      // Drop cached passes that still reference the previous shadow map.
+      // Include both road materials even if all visible segments are dry.
+      const receivers = new Set([roads.wet, roads.dry])
+      region.traverse((mesh) => {
+        if (mesh.receiveShadow) receivers.add(mesh.material)
+      })
+      for (const material of receivers) material.dispose()
     }
     renderer.shadowMap.enabled = shadowsOn
     renderer.shadowMap.type = T.PCFShadowMap
@@ -150,7 +155,7 @@ async function init() {
     for (const o of garage.values()) o.root.visible = o === car && !tour
     car.setPaint(player.colors[index])
     pose(car.root, actor)
-    car.update(actor, motion, !home && opt.cam === 2)
+    car.update(actor, motion, !home && opt.cam === 2, sky.night)
     const vehicles = g.race ? g.race.rivals : life.traffic
     rig.update(camera, world, actor, car, home && mode !== 'garage' ? 'home' : mode, opt, dt, g.time, vehicles)
     const { x, z } = tour ? camera.position : actor
@@ -163,11 +168,13 @@ async function init() {
       g.hour,
       q,
     )
-    fx.lights(actor, sky, g.hour)
-    city.update(x, z, g.time, sky.night, q)
-    roads.update(x, z, g.time, sky.wet, opt.reflections && !safe && (adaptive > 0.64 || home) && !tour)
+    fx.lights(actor, sky, tour ? camera.position : null)
+    city.update(x, z, g.time, sky.night, q, sky.cover)
+    const moisture = home && opt.weather === -1 ? Math.max(0.32, sky.wet) : sky.wet
+    const reflect = opt.reflections && moisture > 0.015 && !safe && (adaptive > 0.64 || home) && !tour
+    roads.update(x, z, g.time, moisture, reflect, sky.night)
     life.update(x, z, g.time, sky.night, q, !g.race)
-    markers.update(g.race, motion, !home && !tour)
+    markers.update(g.race, motion, !home && !tour, sky.night)
     g.sound.update(s, opt, sky.rain, life.train, parking(x, z) || tunnel(x, z), drive)
     try {
       fx.render(renderer, camera, q, home, s.speed)
