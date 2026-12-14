@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PAGLA DRIVER — Race across Bangladesh</title>
+  <meta name="description" content="Play PAGLA DRIVER free in your browser or download it for offline play. Watch gameplay, explore eight Bangladeshi cities and compare five cars and six races.">
+  <meta name="theme-color" content="#080d16">
+  <meta property="og:title" content="PAGLA DRIVER · পাগলা ড্রাইভার">
+  <meta property="og:description" content="Race across Bangladesh in a free, single-player driving game. Watch the trailer, play in your browser or download the offline game.">
+  <meta property="og:image" content="https://nazmul1005.github.io/PAGLA-DRIVER/media/cover.jpg">
+  <meta property="og:url" content="https://nazmul1005.github.io/PAGLA-DRIVER/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg">
+  <link rel="preload" href="fonts/orbitron.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.2a1.6 1.6 0 0 1 2.4-1.4l13.1 7.8a1.6 1.6 0 0 1 0 2.8L7.4 21.2A1.6 1.6 0 0 1 5 19.8Z"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="diagonal" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+  <symbol id="pad" viewBox="0 0 24 24"><path d="M8 6h8c4 0 4.5 3.2 5.8 10.3.5 3-2 4-4 1.6l-2.4-3H8.6l-2.4 3c-2 2.4-4.5 1.4-4-1.6C3.5 9.2 4 6 8 6ZM6 10.5h4M8 8.5v4M15 11.5h.2M17.5 9.5h.2"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.63 22.41c.58.1.78-.25.78-.55v-2.13c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.64 1.59.24 2.76.12 3.05a4.45 4.45 0 0 1 1.19 3.09c0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.15c0 .31.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+</svg>
+<a href="#main" class="skip">Skip to content</a>
+<header>
+ <div class="wrap bar">
+  <a class="brand" href="#overview"><img src="mark.svg" width="42" height="32" alt="">Pagla Driver</a>
+  <nav id="sections" aria-label="Explore the game">
+    <a href="#overview" aria-current="location">Overview</a><a href="#gameplay">Gameplay</a><a href="#cities">Cities</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#controls">Controls</a>
+  </nav>
+  <a class="repo" href="{{repo}}" aria-label="GitHub repository">{github}<span>GitHub</span>{diagonal}</a>
+  <button id="toggle" aria-controls="sections" aria-label="Toggle navigation" aria-expanded="false">{menu}</button>
+ </div>
+</header>
+<main id="main">
+ <section id="overview" class="hero" aria-labelledby="title">
+  <img class="backdrop" src="media/night.webp" fetchpriority="high" width="1800" height="790" alt="Blue sports coupe on a rain-slick street in Shahbag at night">
+  <div class="wrap intro">
+    <div class="country"><i aria-hidden="true"></i> Bangladesh <span lang="bn">পাগলা ড্রাইভার</span></div>
+    <h1 id="title">Pagla <span>Driver</span></h1>
+    <p>Race through the streets of Bangladesh. Explore eight cities, build your garage and take on the clock.</p>
+    <div class="actions">{{actions}}</div>
+    <div class="platform">{screen}Desktop browser <b>·</b> {pad} Keyboard or gamepad</div>
+    <a href="media/highlights.mp4" class="watch" data-trailer><span class="circle">{play}</span> Watch gameplay <small>00:18</small></a>
+  </div>
+ </section>
+ <div class="wrap numbers">{{stats}}</div>
+ <section class="wrap chapter" id="gameplay">
+  <h2>Gameplay</h2>
+  <div class="gallery">
+   <a class="movie" href="media/highlights.mp4" data-trailer>
+    <img width="1280" height="720" src="media/highlights.jpg" alt="A chase through Dhaka at night">
+    <span class="circle">{play}</span><span class="caption">Gameplay highlights <small>00:18</small></span>
+   </a>
+   {{shots}}
+  </div>
+  <p class="lead">Start in Shahbag with a Padma S1. Press <kbd>W</kbd> to drive or <kbd>E</kbd> at the starting point to enter Dhaka Sprint. Follow the cyan gates and slow to 45 km/h before the first right turn.</p>
+ </section>
+ <section class="wrap chapter" id="cities">
+  <h2>Eight cities</h2>
+  <p>Press <kbd>B</kbd> to change cities in free roam. Each has seven discoveries worth ৳650 each. Open the map with <kbd>M</kbd> to set a waypoint.</p>
+  <div class="picker places">
+    <div class="choices" role="group" aria-label="Select a city">{{cityChoices}}</div>
+    <div aria-live="polite">{{cities}}</div>
+  </div>
+ </section>
+ <section class="wrap chapter" id="garage">
+  <h2>Garage</h2>
+  <p>Win races and earn taka to unlock cars. Press <kbd>G</kbd> in free roam to change paint for free or buy up to three performance upgrades per car.</p>
+  <div class="picker cars">
+   <div class="choices" role="group" aria-label="Compare cars">{{carChoices}}</div>
+   <div aria-live="polite">{{cars}}</div>
+  </div>
+ </section>
+ <section class="wrap chapter" id="races">
+  <h2>Race calendar</h2>
+  <p>Two events are open from the start. Each first win unlocks the next route. Here’s the grid in Dhaka. Your records and winnings travel with you across all eight cities.</p>
+  <ol class="routes">{{routes}}</ol>
+ </section>
+ <section class="wrap chapter" id="controls">
+  <h2>Controls</h2>
+  <div class="picker keys">
+   <div class="choices" role="group" aria-label="Show controls for"><button aria-pressed="true">{screen}Keyboard &amp; mouse</button><button aria-pressed="false">{pad}Gamepad</button></div>
+   <div aria-live="polite">{{bindings}}</div>
+  </div>
+  <h3>Before you drive</h3>
+  <details id="offline"><summary>How do I play offline?</summary><p>Choose <a href="PAGLA-DRIVER.html" download="PAGLA-DRIVER.html">Download</a> to save the complete game ({{size}} MB). Open <strong>PAGLA-DRIVER.html</strong> in your desktop browser. No installation or internet connection is required after the download.</p></details>
+  <details><summary>What do I need to play?</summary><p>Use a desktop browser with graphics acceleration, WebGPU or WebGL 2, and a keyboard or standard gamepad. If driving feels slow, choose Performance in Settings. For touch-only devices, use this page to watch gameplay.</p></details>
+  <details><summary>Where is my progress saved?</summary><p>Your browser saves discoveries, cars, race records and credits locally. Online and downloaded copies have separate saves. Keep the offline file at the same path and use the same browser profile to keep your progress.</p></details>
+  <details><summary>Can I change the weather and time?</summary><p>Yes. Set a fixed time or weather in Settings, or drive through a day in about 15 minutes. Rain reduces grip. Storms include flashing lightning. Choose Clear to avoid flashes.</p></details>
+ </section>
+ <div class="finish"><div class="wrap"><h2>Ready to drive?</h2><div class="actions">{{actions}}</div></div></div>
+</main>
+<footer class="wrap">
+ <a class="brand" href="#overview"><img src="mark.svg" width="42" height="32" alt="">Pagla Driver</a>
+ <a href="{{repo}}">GitHub {diagonal}</a><a href="{{repo}}/blob/main/ARCHITECTURE.md">Engineering notes {diagonal}</a>
+ <a href="{{repo}}/raw/refs/heads/main/dist/PAGLA-DRIVER-source.zip">Source ZIP {download}</a>
+</footer>
+<dialog aria-labelledby="mediaTitle">
+ <div class="viewer">
+  <div class="viewer-bar"><strong id="mediaTitle"></strong><button class="close" aria-label="Close viewer" autofocus>{cross}</button></div>
+  <video hidden controls playsinline preload="none" poster="media/highlights.jpg" aria-label="Silent gameplay highlights from Dhaka Sprint, the cockpit, city tour, garage and Ring Road Loop"></video>
+  <img hidden alt="">
+  <div class="viewer-bar" id="pager"><button aria-label="Previous screenshot">{next}</button><span aria-live="polite"></span><button aria-label="Next screenshot">{next}</button></div>
+ </div>
+</dialog>
+</body>
+</html>

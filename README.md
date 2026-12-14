@@ -1,8 +1,9 @@
 [![PAGLA DRIVER · Bangladesh — a blue Padma S1 on a rain-soaked street in Dhaka](docs/showcase/bangladesh.jpg)](https://nazmul1005.github.io/PAGLA-DRIVER/)
 
 <p align="center">
-  <strong><a href="https://nazmul1005.github.io/PAGLA-DRIVER/">Play in browser</a></strong> &nbsp; · &nbsp;
-  <a href="https://github.com/Nazmul1005/PAGLA-DRIVER/raw/refs/heads/main/dist/PAGLA-DRIVER-source.zip">Download ZIP</a> &nbsp; · &nbsp;
+  <strong><a href="https://nazmul1005.github.io/PAGLA-DRIVER/">Game showcase</a></strong> &nbsp; · &nbsp;
+  <a href="https://nazmul1005.github.io/PAGLA-DRIVER/PAGLA-DRIVER.html">Play in browser</a> &nbsp; · &nbsp;
+  <a href="https://github.com/Nazmul1005/PAGLA-DRIVER/raw/refs/heads/main/dist/PAGLA-DRIVER-source.zip">Source ZIP</a> &nbsp; · &nbsp;
   <a href="#eight-cities">Cities</a> &nbsp; · &nbsp;
   <a href="#garage">Garage</a> &nbsp; · &nbsp;
   <a href="#race-calendar">Races</a> &nbsp; · &nbsp;
@@ -20,7 +21,7 @@ This single-player arcade racer runs offline in one HTML file. Your browser gene
 
 ## First drive
 
-1. [Play PAGLA DRIVER](https://nazmul1005.github.io/PAGLA-DRIVER/) in a desktop browser with graphics acceleration. For offline play, [download the ZIP](https://github.com/Nazmul1005/PAGLA-DRIVER/raw/refs/heads/main/dist/PAGLA-DRIVER-source.zip), extract it, and open `dist/PAGLA-DRIVER.html`.
+1. Open the [game showcase](https://nazmul1005.github.io/PAGLA-DRIVER/) and choose **Play now** on a desktop browser with graphics acceleration. For offline play, choose **Download** on that page and open `PAGLA-DRIVER.html` directly. No extraction or installation is needed.
 2. Press <kbd>W</kbd> to drive. At the starting point, press <kbd>E</kbd> to enter **Dhaka Sprint**. Wait for the countdown and take the cyan gates in order.
 3. Watch for the red brake cue. Slow to about **45 km/h** before the first right turn, then ease off the brake as you steer. Press <kbd>R</kbd> to recover at the previous gate and repair damage. The clock keeps ticking.
 
@@ -29,7 +30,7 @@ This single-player arcade racer runs offline in one HTML file. Your browser gene
   <img width="100%" src="docs/showcase/dhaka-sprint.webp" alt="Dhaka Sprint gameplay. The white Padma S1 pulls ahead of a red rival and passes Shaheed Minar on wet streets.">
 </picture>
 
-*Dhaka Sprint · Chase camera · [Still frame](docs/showcase/dhaka-sprint.jpg)*
+*Dhaka Sprint · Chase camera · [Still frame](docs/showcase/dhaka-sprint.jpg) · [Watch the 18-second gameplay reel](https://nazmul1005.github.io/PAGLA-DRIVER/#gameplay)*
 
 ## Eight cities
 
@@ -140,6 +141,14 @@ node scripts/check.mjs metal travel
 node scripts/check.mjs gpu lap
 node scripts/check.mjs gpu scenes
 ```
+
+### GitHub Pages
+
+Run `npm run site` after building the game to generate `artifacts/pages/`. The page uses local fonts, in-game captures, and the same car, event and city data as the game. Run `node scripts/check-site.mjs` after installing Chromium to test the mobile and desktop layouts, selections, video, gallery, download and game launch. The local preview closes when the check finishes.
+
+Publish the contents of `artifacts/pages/` at the root of `gh-pages`, including `.nojekyll`. The showcase is `index.html`. Play and Download use the same standalone `PAGLA-DRIVER.html`. Verify the deployed version with `node scripts/check-site.mjs https://nazmul1005.github.io/PAGLA-DRIVER/`.
+
+### Test coverage
 
 The optional race sweep runs 3,840 simulations with recovery after a prolonged stall. Each travel check makes 16 division changes and verifies camera state, rendering resource counts, saved stops and all 56 one-time bonuses.
 

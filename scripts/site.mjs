@@ -1,0 +1,142 @@
+import { copyFile, cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { cars } from '../src/vehicles/Cars.js'
+import { divisions } from '../src/world/Bangladesh.js'
+import { events, Race } from '../src/gameplay/Race.js'
+
+const dest = 'artifacts/pages'
+const game = 'PAGLA-DRIVER.html'
+const taka = (n) => '৳' + n.toLocaleString('en-US')
+const render = (items, fn) => items.map(fn).join('\n')
+const data = {
+  repo: 'https://github.com/Nazmul1005/PAGLA-DRIVER',
+  size: ((await stat('dist/' + game)).size / 1e6).toFixed(1),
+  actions: `<a class="action primary" href="${game}">{play} Play now</a>
+           <a class="action" href="${game}" download="${game}">{download} Download</a>`,
+  stats: render(
+    [
+      [divisions.length, 'Cities'],
+      [cars.length, 'Cars'],
+      [events.length, 'Events'],
+      [divisions.length * 7, 'Discoveries'],
+    ],
+    ([num, label]) => `<div><strong>${num}</strong> ${label}</div>`,
+  ),
+  shots: render(
+    [
+      ['cabin', 'Cockpit view'],
+      ['city', 'Dhaka from above'],
+      ['garage', 'Inside the garage'],
+      ['ring', 'Ring Road Loop'],
+    ],
+    ([id, title]) =>
+      `<a href="media/${id}.webp" data-shot="${title}"><img width="1280" height="720" src="media/${id}.webp" loading="lazy" alt="${title}"><span class="caption">${title} {expand}</span></a>`,
+  ),
+  cityChoices: render(
+    divisions,
+    (c, i) => `<button aria-pressed="${!i}">${c.name}<span lang="bn">${c.bn}</span></button>`,
+  ),
+  cities: render(
+    divisions,
+    (c, i) => `<figure ${i ? 'hidden' : ''}>
+   <img width="896" height="504" src="media/landmark-${c.id}.webp" alt="${c.landmark} in ${c.name}" loading="lazy">
+   <figcaption><span>{pin} ${c.name} · ${c.river} River</span><strong>${c.landmark}</strong></figcaption>
+ </figure>`,
+  ),
+  carChoices: render(
+    cars,
+    (c, i) => `<button aria-pressed="${!i}"><i style="background:${c.color}"></i>${c.name}</button>`,
+  ),
+  cars: render(
+    cars,
+    (c, i) => `<article ${i ? 'hidden' : ''}>
+   <img width="1100" height="550" src="media/car-${i}.webp" alt="${c.name} in its stock paint" loading="lazy">
+   <div class="specs"><span>${c.type} · ${c.cost ? taka(c.cost) : 'Included'}</span><h3>${c.name}</h3>
+   <dl>${render(
+     [
+       ['Top speed', c.top, 'km/h'],
+       ['Acceleration', c.acc, 'm/s²'],
+       ['Grip', c.grip, 'g'],
+       ['Braking', c.braking, 'm/s²'],
+       ['Weight', c.mass, 'kg'],
+     ],
+     ([key, val, unit]) => `<div><dt>${key}</dt><dd>${val} ${unit}</dd></div>`,
+   )}</dl></div>
+ </article>`,
+  ),
+  routes: render(events, (e, i) => {
+    const km = (new Race(i, { reset() {} }).total / 1000).toFixed(2)
+    const goal = e.limit
+      ? `Finish in ${e.limit}s`
+      : e.target
+        ? `${e.target} drift points + finish`
+        : e.laps > 1
+          ? `Finish first · ${e.laps} laps`
+          : 'Finish first'
+    return `<li>${routeMap(e.points)}<div><strong>${e.name}</strong><small>${e.type}</small></div><span>${km} km</span><span>${goal}</span><b>${taka(e.reward)}</b></li>`
+  }),
+  bindings: render(
+    [1, 2],
+    (input, i) =>
+      `<dl ${i ? 'hidden' : ''}>${render(
+        [
+          ['Accelerate', 'W / ↑', 'Right trigger'],
+          ['Brake, hold to reverse', 'S / ↓', 'Left trigger'],
+          ['Steer', 'A D / ← →', 'Left stick'],
+          ['Handbrake', 'Space', 'A'],
+          ['Enter event', 'E', 'X'],
+          ['Repair & recover', 'R', 'Left bumper'],
+          ['Switch camera', 'C', 'Y'],
+          ['City tour', 'J', 'Right bumper'],
+          ['World map', 'M', 'View'],
+          ['Choose city', 'B', 'Pause menu'],
+          ['Garage', 'G', 'Pause menu'],
+          ['Controls', 'H', 'Pause menu'],
+          ['Pause / back', 'Esc', 'Start / B'],
+          ['Menu selection', '↑ ↓ Enter', 'D-pad + A'],
+          ['Look around', 'Drag'],
+          ['Set waypoint', 'Click map'],
+        ].filter((row) => row[input]),
+        (row) => `<div><dt>${row[0]}</dt><dd><kbd>${row[input]}</kbd></dd></div>`,
+      )}</dl>`,
+  ),
+}
+
+// Center each course on the same canvas, preserving its aspect ratio and start line.
+function routeMap(points) {
+  const axes = [0, 1].map((i) => points.map((p) => p[i]))
+  const mid = axes.map((a) => (Math.min(...a) + Math.max(...a)) / 2)
+  const scale = Math.min(...axes.map((a, i) => (i ? 48 : 80) / (Math.max(...a) - Math.min(...a))))
+  const path = points.map((p) => p.map((v, i) => Math.round((v - mid[i]) * scale) + (i ? 30 : 46)))
+  return `<svg aria-hidden="true" viewBox="0 0 92 60"><polyline points="${path.join(' ')}"/><circle cx="${path[0][0]}" cy="${path[0][1]}" r="4"/></svg>`
+}
+
+const template = await readFile('site/index.html', 'utf8')
+const html = template
+  .replace(/\{\{(\w+)\}\}/g, (_, name) => {
+    if (!Object.hasOwn(data, name)) throw Error('Unknown field ' + name)
+    return data[name]
+  })
+  .replace(/\{([a-z]+)\}/g, (_, name) => {
+    if (!template.includes('id="' + name + '"')) throw Error('Unknown icon ' + name)
+    return `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`
+  })
+await mkdir(dest + '/fonts', { recursive: true })
+await cp('site/media', dest + '/media', { recursive: true })
+for (const f of ['style.css', 'site.js', 'mark.svg']) await copyFile('site/' + f, dest + '/' + f)
+for (const f of ['highlights.mp4', 'highlights.jpg', 'bangladesh.jpg'])
+  await copyFile('docs/showcase/' + f, dest + '/media/' + (f === 'bangladesh.jpg' ? 'cover.jpg' : f))
+for (const [face, subset, file] of [
+  ['orbitron', 'latin-900-normal', 'orbitron'],
+  ['barlow', 'latin-500-normal', 'body'],
+  ['barlow', 'latin-800-normal', 'bold'],
+  ['barlow-condensed', 'latin-800-italic', 'display'],
+  ['noto-sans-bengali', 'bengali-700-normal', 'bengali'],
+]) {
+  const base = 'node_modules/@fontsource/' + face
+  await copyFile(`${base}/files/${face}-${subset}.woff2`, dest + '/fonts/' + file + '.woff2')
+  await copyFile(base + '/LICENSE', dest + '/fonts/' + face + '-LICENSE.txt')
+}
+await copyFile('dist/' + game, dest + '/' + game)
+await writeFile(dest + '/index.html', html)
+await writeFile(dest + '/.nojekyll', '')
+console.log('Built ' + dest + '/index.html with the standalone game, trailer, gallery and guide.')
