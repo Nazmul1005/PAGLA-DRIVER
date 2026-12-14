@@ -1,7 +1,7 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import { texture, reflector, screenUV, uniform, uv as texCoord, vec2 } from 'three/tsl'
 import { height, district } from './Layout.js'
-import { city } from './Bangladesh.js'
+import { city, streetOpen } from './Bangladesh.js'
 export function canvasMap(w, h, draw) {
   const c = document.createElement('canvas')
   c.width = w
@@ -118,6 +118,8 @@ export class Roads {
     this.wet = asphaltMat(road)
     this.amount = uniform(0.3)
     const mirror = reflector({ resolutionScale: 0.46, bounces: false })
+    this.mirror = mirror
+    this.grit = grit
     this.plane = mirror.target
     this.plane.rotation.x = -Math.PI / 2
     scene.add(this.plane)
@@ -195,6 +197,9 @@ export class Roads {
             uv.push(0.5, 0, 0.5, 1, 1, 1, 1, 0)
             idx.push(corner, corner + 1, corner + 2, corner, corner + 2, corner + 3)
             if (y > 0 || z >= 1120) box(terrain, x, (y - 1.55) / 2, z, 32, y + 1.5, 32, 0x19273e)
+            // Cap outer intersections at deck level. The adjacent ribbons fill the gaps.
+            if (Math.abs(x) === 1600) wall(Math.sign(x) * 1615, z, 2, 32, 1.1, y)
+            if (Math.abs(z) === 1600) wall(x, Math.sign(z) * 1615, 32, 2, 1.1, y)
             if (x < 1600 && z < 1120) {
               const k = district(x + 80, z + 80),
                 lake = x === 320 && (z === 160 || z === 320)
@@ -241,7 +246,7 @@ export class Roads {
                 )
             }
             for (const alongX of [0, 1]) {
-              if ((alongX ? x : z) === 1600) continue
+              if (!streetOpen(x, z, alongX)) continue
               const X = (u, v) => x + (alongX ? u : v),
                 Z = (u, v) => z + (alongX ? v : u)
               const n =
@@ -264,9 +269,10 @@ export class Roads {
               }
               const put = (l, u, v, y, w, h, d, c) =>
                 box(l, X(u, v), height(X(u, v), Z(u, v)) + y, Z(u, v), alongX ? d : w, h, alongX ? w : d, c)
-              const high = Math.abs(alongX ? z : x) === 640,
+              const line = alongX ? z : x,
+                high = Math.abs(line) === 640,
                 sea = Z(80, 0) >= 1120
-              if (high || sea || n > 1) {
+              if (high || sea || n > 1 || Math.abs(line) === 1600) {
                 // Every graded approach gets retaining walls and continuous guardrails.
                 // The last two meters join the perpendicular rail at elevated junctions.
                 for (let i = 0; i < n; i++) {
@@ -289,7 +295,21 @@ export class Roads {
                   const a = (sea || y0 > 0) && i === 0 ? 14 : start,
                     b = (sea || y1 > 0) && i === n - 1 ? 146 : end
                   for (const s of [-1, 1]) {
+                    if (line === s * 1600) {
+                      const u = start + length / 2
+                      wall(X(u, 15 * s), Z(u, 15 * s), alongX ? length : 2, alongX ? 2 : length,
+                        1.1 + Math.abs(y1 - y0), base)
+                      continue
+                    }
+                    if (!high && !sea && n === 1) continue
                     if (alongX && z === 1120 && s < 0 && n === 1) continue
+                    // The raised deck extends beyond its rail. Stop cars coming from the lot
+                    // before their one-meter grade probes reach the vertical face.
+                    if (y0 > 0 || y1 > 0) {
+                      const u = start + length / 2
+                      solid(X(u, 15.1 * s), Z(u, 15.1 * s), alongX ? length : 1.9,
+                        alongX ? 1.9 : length, Math.max(y0, y1))
+                    }
                     wall(
                       X((a + b) / 2, 14 * s),
                       Z((a + b) / 2, 14 * s),
@@ -305,9 +325,11 @@ export class Roads {
                 for (const u of [13, 147])
                   for (let v = -9; v <= 9; v += 1.5) put(mark, u, v, 0.009, 0.7, 0.016, 3.6, 0xc4ccd9)
               }
+              // The tunnel has its own ceiling lights. Keep the garage approach clear.
+              if (!alongX && x === 0 && z === 960) continue
               for (let j = 0; j < 3; j++) {
                 const u = 33 + j * 47,
-                  v = j === 1 ? -12 : 12
+                  v = j === 1 && (alongX || x !== 0 || z !== 160) ? -12 : 12
                 solid(X(u, v), Z(u, v), 0.17, 0.17, height(X(u, v), Z(u, v)) + 7.5)
                 put(steel, u, v, 3.75, 0.15, 7.5, 0.15, 0x334256)
                 put(steel, u, v * 0.85, 7.55, 4, 0.2, 0.2, 0x516587)
@@ -328,11 +350,7 @@ export class Roads {
         m.receiveShadow = true
         this.segments.push(m)
       }
-    for (const s of [-1, 1]) {
-      wall(1615 * s, 0, 2, 3232)
-      wall(0, 1615 * s, 3232, 2)
-      wall(s * 11.7, 1040, 1, 120, 7)
-    }
+    for (const s of [-1, 1]) wall(s * 11.7, 1040, 1, 120, 7)
     box(steel, 0, 7, 1040, 25, 1, 120, 0x111625)
     for (let z = 982; z < 1100; z += 6)
       box(glow, 0, 6.4, z, 21, 0.18, 0.24, z % 12 === 10 ? 0xff5a43 : 0x36eaff)
@@ -350,7 +368,16 @@ export class Roads {
     batch(steel, new T.MeshStandardMaterial({ roughness: 0.55 }))
     batch(mark, new T.MeshBasicMaterial())
     batch(glow, new T.MeshBasicMaterial({ color: new T.Color(2, 2, 2) }))
-    const ocean = new T.Mesh(new T.PlaneGeometry(12000, 12000), this.water)
+    // The garage is below sea level. Cut out the entire lot, including the ramp.
+    // Local plane Y maps to world -Z. Preserve the original wave scale.
+    const coast = new T.Shape()
+    coast.moveTo(-6000, -6000).lineTo(-6000, 6000).lineTo(6000, 6000).lineTo(6000, -6000)
+    const opening = new T.Path()
+    opening.moveTo(-144, -304).lineTo(-16, -304).lineTo(-16, -176).lineTo(-144, -176)
+    coast.holes.push(opening)
+    const ocean = new T.Mesh(new T.ShapeGeometry(coast), this.water)
+    const uv = ocean.geometry.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + uv.getX(i) / 12000, 0.5 + uv.getY(i) / 12000)
     ocean.position.y = -1.5
     ocean.rotation.x = -Math.PI / 2
     scene.add(ocean)
@@ -360,8 +387,9 @@ export class Roads {
     this.amount.value = 0.17 + 0.6 * wet
     this.water.bumpMap.offset.set(time * 0.014, time * 0.019)
     for (const m of this.parts) {
-      const c = m.boundingSphere.center
-      m.visible = Math.hypot(x - c.x, z - c.z) < 670
+      // A low instance count can still cover the entire map (the terrain batch).
+      const { center, radius } = m.boundingSphere
+      m.visible = Math.hypot(x - center.x, z - center.z) < Math.max(670, radius + 200)
     }
     for (const m of this.segments) {
       let c = m.geometry.boundingSphere.center,

@@ -3,6 +3,27 @@ import { clamp } from '../world/Layout.js'
 const width = 0.99, length = 2.22 // Half-extents in meters
 const edge = (u) => Math.abs(u) < 0.025 ? 0 : Math.sign(u)
 
+// Check a recovered or returning car’s projected footprint against
+// walls and the space each vehicle will sweep out over the next second.
+export function recoveryClear(x, z, yaw, world, traffic) {
+  const cos = Math.abs(Math.cos(yaw)), sin = Math.abs(Math.sin(yaw))
+  const w = width * cos + length * sin + 0.25
+  const l = length * cos + width * sin + 0.25
+  for (const wall of world?.near(x, z) ?? []) {
+    if (x + w > wall.l && x - w < wall.r && z + l > wall.t && z - l < wall.b) return false
+  }
+  for (const t of traffic) {
+    const vx = t.vx || 0, vz = t.vz || 0
+    const heading = t.yaw ?? Math.atan2(vx, -vz)
+    const c = Math.abs(Math.cos(heading)), d = Math.abs(Math.sin(heading))
+    const tw = (t.width || 2) / 2, tl = (t.length || 4.45) / 2
+    const dx = w + c * tw + d * tl, dz = l + d * tw + c * tl
+    if (x + dx >= t.x + Math.min(0, vx) && x - dx <= t.x + Math.max(0, vx) &&
+        z + dz >= t.z + Math.min(0, vz) && z - dz <= t.z + Math.max(0, vz)) return false
+  }
+  return true
+}
+
 // Test the four separating axes of the two oriented rectangles. The right
 // vector is (a,b) and the local rear vector is (-b,a). Match traffic and
 // roadside obstacles to the same solver, using zero inverse mass for walls.

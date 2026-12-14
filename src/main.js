@@ -34,7 +34,7 @@ async function init() {
   g.loadWorld=()=>{
     if(region){
       scene.remove(region)
-      const assets=new Set([roads.mirror,roads.dry,roads.wet,roads.water])
+      const assets=new Set([roads.mirror,roads.grit,roads.dry,roads.wet,roads.water])
       region.traverse(obj=>{
         if(obj.isInstancedMesh) assets.add(obj)
         if(obj.geometry) assets.add(obj.geometry)

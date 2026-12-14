@@ -1,6 +1,6 @@
 import { events } from '../gameplay/Race.js'
 import { landmarks } from '../gameplay/Save.js'
-import { district, districts, grid, gap, clamp } from '../world/Layout.js'
+import { district, districts, grid, gap, clamp, parkingLot } from '../world/Layout.js'
 
 const cyan = '#28e5ff',
   pink = '#ff3f95',
@@ -40,7 +40,21 @@ function roads(c, x, z, r, full) {
         lake = a === 320 && (b === 160 || b === 320)
       c.fillStyle = lake ? '#104973' : blocks[k]
       c.fillRect(a + 13, b + 13, 134, 134)
-      if (lake) continue
+      if (lake || (a === 0 && b === -160)) continue
+      if (a === -160 && b === 160) {
+        // Covered parking to the west, open ramp from the main avenue to the east.
+        c.fillStyle = '#415873'
+        c.fillRect(-144, 176, 83, 128)
+        c.fillStyle = '#63849a'
+        c.fillRect(-61, 176, 45, 128)
+        c.fillRect(-118, 236, 118, 8)
+        continue
+      }
+      if (a === -160 && b === -160) {
+        c.fillStyle = '#478873'
+        c.fillRect(-54, -93, 30, 54)
+        continue
+      }
       c.fillStyle = k === 2 ? '#29796740' : '#8bb3ee17'
       const w = 38 + ((Math.abs(a * 3 + b * 7) / 160) % 4) * 14,
         d = 33 + ((Math.abs(a * 7 + b * 2) / 160) % 5) * 12
@@ -73,26 +87,57 @@ function roads(c, x, z, r, full) {
 
 // Connect two positions along the grid, using a shared street if possible.
 // This keeps the plotted waypoint route out of blocks and over the bridges.
-function navigate(c, x, z, tx, tz) {
+function followStreets(via, x, z, tx, tz) {
   const vertical = gap(x) <= gap(z),
     endV = gap(tx) <= gap(tz)
   const a = vertical ? grid(x) : x,
     b = vertical ? z : grid(z)
   const ex = endV ? grid(tx) : tx,
     ez = endV ? tz : grid(tz)
-  c.lineTo(a, b)
-  if (vertical !== endV) c.lineTo(vertical ? a : ex, vertical ? ez : b)
+  via(a, b)
+  if (vertical !== endV) via(vertical ? a : ex, vertical ? ez : b)
   else if (vertical && a !== ex) {
     const cross = grid((b + ez) / 2)
-    c.lineTo(a, cross)
-    c.lineTo(ex, cross)
+    via(a, cross)
+    via(ex, cross)
   } else if (!vertical && b !== ez) {
     const cross = grid((a + ex) / 2)
-    c.lineTo(cross, b)
-    c.lineTo(cross, ez)
+    via(cross, b)
+    via(cross, ez)
   }
-  c.lineTo(ex, ez)
-  c.lineTo(tx, tz)
+  via(ex, ez)
+  via(tx, tz)
+}
+
+// Draw and navigate the same route, even where the garage blocks a direct approach.
+export function directions({ x, z }, [tx, tz]) {
+  const route = []
+  let distance = 0, next, px = x, pz = z
+  function via(u, v) {
+    if (px === u && pz === v) return
+    const point = [u, v]
+    route.push(point)
+    distance += Math.hypot(u - px, v - pz)
+    if (!next && Math.hypot(u - x, v - z) > 14) next = point
+    px = u
+    pz = v
+  }
+  const fromLot = parkingLot(x, z), toLot = parkingLot(tx, tz)
+  if (fromLot) {
+    // Between rows of pillars, head east to the ramp. A car in the destination
+    // aisle can go directly to its parking spot.
+    const aisle = z < 185 ? 180 : Math.min(293, 197 + 24 * Math.floor((z - 185) / 24))
+    if (!toLot || (x < -64 && Math.abs(aisle - tz) > 10)) {
+      via(x, aisle)
+      via(toLot ? -45 : 0, aisle)
+    }
+  }
+  if (toLot) {
+    if (fromLot || (x <= 0 && x >= -16 && Math.abs(z - tz) <= 14)) via(px, tz)
+    else followStreets(via, px, pz, 0, tz)
+    via(tx, tz)
+  } else followStreets(via, px, pz, tx, tz)
+  return { route, distance, next: next ?? [tx, tz] }
 }
 
 // Event icons near the player shift aside so both markers remain readable.
@@ -166,7 +211,7 @@ function star(c, x, y) {
   c.fill()
 }
 
-export function drawMap(canvas, g, full = false) {
+export function drawMap(canvas, g, full = false, guidance) {
   const c = canvas.getContext('2d'),
     mid = canvas.width / 2,
     { s, player, race, waypoint } = g
@@ -193,7 +238,10 @@ export function drawMap(canvas, g, full = false) {
       const points = race.event.points
       for (let i = race.next; i < points.length; i++) c.lineTo(...points[i])
       if (race.lap < race.event.laps) for (let i = 1; i < race.next; i++) c.lineTo(...points[i])
-    } else navigate(c, s.x, s.z, ...target)
+    } else {
+      const { route } = guidance ?? directions(s, target)
+      for (const pt of route) c.lineTo(...pt)
+    }
     c.strokeStyle = '#003656'
     c.lineWidth = full ? 40 : 12
     c.stroke()

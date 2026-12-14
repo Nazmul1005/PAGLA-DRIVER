@@ -2,20 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { divisions, selectCity, city } from '../src/world/Bangladesh.js'
+import { tune, cars } from '../src/vehicles/Cars.js'
 import { events, Race } from '../src/gameplay/Race.js'
 import { Physics, step } from '../src/vehicles/Physics.js'
 import { Obstacles, clamp, gap } from '../src/world/Layout.js'
 
 // Run the production generators once with the game's Three.js alias. Only the
 // canvas used for painting textures is stubbed. No browser or GPU is required.
-async function generateWorld() {
+async function generateWorld(id = city.id) {
   const {
     outputFiles: [bundle],
   } = await build({
     stdin: {
       resolveDir: fileURLToPath(new URL('../src/world/', import.meta.url)),
       contents:
-        "export {Scene} from 'three'; export {Roads} from './Roads.js'; export {City} from './City.js'",
+        "export {selectCity} from './Bangladesh.js'; export {Scene} from 'three'; export {Roads} from './Roads.js'; export {City} from './City.js'",
     },
     bundle: true,
     write: false,
@@ -34,7 +36,8 @@ async function generateWorld() {
   })
   const ctx = new Proxy({ data: [] }, { get: (target, key) => target[key] ?? (() => ctx) })
   const document = { createElement: () => ({ getContext: () => ctx }) }
-  const { Scene, City, Roads } = Function('document', bundle.text + ';return Generators')(document)
+  const { Scene, City, Roads, selectCity } = Function('document', bundle.text + ';return Generators')(document)
+  selectCity(id)
   const scene = new Scene(),
     world = new Obstacles()
   for (const Generator of [City, Roads]) {
@@ -148,3 +151,48 @@ test('Handbrake without sideways motion does not earn drift points', () => {
   for (let i = 0; i < 120 * 10; i++) race.tick(s, step)
   assert.equal(race.score, 0)
 })
+
+// Opt in to the longer sweep across all presets, using the same controls as the starter tests.
+if (process.env.PAGLA_RACE_SWEEP === '1')
+  test('Every division, event, car and upgrade combination has a winning run', async (t) => {
+    const original = city.id
+    t.after(() => selectCity(original))
+    let starts = 0, wins = 0, recoveries = 0
+    for (const division of divisions) {
+      selectCity(division.id)
+      const world = await generateWorld()
+      for (const [idx, event] of events.entries())
+        for (const [car, model] of cars.entries())
+          for (let level = 0; level <= 3; level++) {
+            const previous = wins
+            const label = [division.name, event.name, model.name, level].join(' / ')
+            for (const digital of [true, false])
+              for (const wet of [0, 1]) {
+                const s = new Physics(tune(car, level)), race = new Race(idx, s)
+                let input, stuck = 0, repairs = 0, clearUntil = 0
+                starts++
+                for (let i = 0; i < 120 * 550 && !race.finished; i++) {
+                  if (race.time >= 0) {
+                    if (!digital || !input || i % 10 === 0) input = controls(s, race, digital)
+                    s.tick(input, world, race.rivals, wet)
+                    if (i < clearUntil) assert.equal(s.impact, 0, label + ' impact on recovery')
+                    // Use the player's recovery action after two seconds stuck against an obstacle.
+                    stuck = s.damage > 0 && Math.abs(s.speed) < 1 && input.gas > 0.3 ? stuck + 1 : 0
+                    if (stuck >= 240 && repairs < 8 && race.recover(s, world)) {
+                      repairs++
+                      recoveries++
+                      clearUntil = i + 20
+                      input = null
+                      stuck = 0
+                    }
+                  }
+                  race.tick(s, step)
+                }
+                assert(race.finished && Number.isFinite(s.speed + s.x + s.z + s.yaw), label)
+                if (race.won) wins++
+              }
+            assert(wins > previous, label)
+          }
+    }
+    t.diagnostic([starts + ' starts', wins + ' wins', recoveries + ' recoveries'].join(', '))
+  })

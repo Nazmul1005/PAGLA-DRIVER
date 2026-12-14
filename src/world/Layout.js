@@ -1,4 +1,4 @@
-import {city, avenue} from './Bangladesh.js'
+import { city } from './Bangladesh.js'
 export {districts} from './Bangladesh.js'
 export function district(x, z) {
   const fringe = city.density < .5 ? 480 : 640
@@ -8,21 +8,25 @@ export const grid = (v) => Math.round(v / 160) * 160
 export const gap = (v) => Math.abs(v - grid(v))
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 export const mix = (a, b, f) => a + (b - a) * f
+export const parkingLot = (x, z) => x < -16 && x > -144 && z > 176 && z < 304
 export function height(x, z) {
   // Elevated roads and ramps are confined to street corridors. Forest and depot lots stay level.
   const d =
     gap(x) > 16 && gap(z) > 16 ? Infinity : Math.min(Math.abs(Math.abs(x) - 640), Math.abs(Math.abs(z) - 640))
   const f = clamp((d - 16) / 112, 0, 1)
-  if (x < -16 && x > -144 && z > 176 && z < 304) return -5 * clamp((-16 - x) / 45, 0, 1)
+  if (parkingLot(x, z)) return -5 * clamp((-16 - x) / 45, 0, 1)
   const rise = city.id==='chattogram' ? 12 : 3 + 5 * city.density
   return rise * (1 - f * f * (3 - 2 * f))
 }
 export const tunnel = (x, z) => Math.abs(x) < 12 && z > 980 && z < 1100
-export const parking = (x, z) => x < -60 && x > -144 && z > 176 && z < 304
+export const parking = (x, z) => x < -60 && parkingLot(x, z)
 export function surface(x, z) {
-  if(parking(x,z) || (gap(x)<=16 && gap(z)<=16)) return 1
-  const vertical=gap(x)<gap(z), lane=vertical?x:z
-  return gap(lane)<(avenue(grid(lane)) || z>1100 ? 11 : 6) ? 1 : district(x, z) === 2 ? 0.55 : 0.77
+  // Every asphalt tile has 352 px of road on each side of center at 32 px/m.
+  const dx = gap(x), dz = gap(z)
+  if (Math.min(dx, dz) < 11 || parkingLot(x, z)) return 1
+  // Junction corners follow the same quadratic curb as the painted intersection.
+  if (dx <= 16 && dz <= 16 && Math.sqrt(dx - 11) + Math.sqrt(dz - 11) < Math.sqrt(87 / 32)) return 1
+  return district(x, z) === 2 ? 0.55 : 0.77
 }
 export class Obstacles {
   bins = new Map()

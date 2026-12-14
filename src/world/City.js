@@ -226,9 +226,17 @@ export class City {
     const hero = Math.abs(x) === 80 && z === 80
     const southern = ['khulna', 'barishal', 'chattogram'].includes(id)
     const treeKind = () => (rng() < (southern ? 0.45 : 0.1) ? 3 : pick(12) === 0 ? 0 : 1 + pick(2))
+    const trunks = []
     function plant(u, v, h, i = treeKind(), y = 0) {
-      trees.plant(u, v, h, i, rng() * PI, y)
-      if (h > 6 && !y) solid(u, v, h * 0.04, h * 0.04, h * 0.52)
+      // Consume the angle even when rejecting a tree so the rest of the lot stays unchanged.
+      const angle = rng() * PI, radius = h * 0.02
+      for (const p of trunks) {
+        const clearance = radius + p.radius
+        if (Math.abs(p.u - u) < clearance && Math.abs(p.v - v) < clearance) return
+      }
+      trunks.push({ u, v, radius })
+      trees.plant(u, v, h, i, angle, y)
+      if (h > 6 && !y) solid(u, v, 2 * radius, 2 * radius, h * 0.52)
     }
     // Local frame looking at a street-facing wall. a runs along the pavement, b toward the road.
     function frontage(u, v, nx, nz) {
@@ -301,16 +309,19 @@ export class City {
         box(a, 0, 4.7, 0.26, 9.4, 0.26, 0x908d82, 1, true)
         box(a, 0, 8.66, 0.18, 0.16, 2.1, metal)
         for (let j = 0; j < 4; j++) {
-          const b = (j - 1) * 0.72,
+          const b = j === 3 ? 0 : (j - 1) * 0.72,
             y = j === 3 ? 7.65 : 8.93
           if (j !== 3) box(a, b, 8.81, 0.18, 0.36, 0.18, 0x34312a)
           if (a === 54) continue
           const sag = j === 3 ? 1.72 : 0.54 + 0.17 * j
+          const thickness = j === 3 ? 0.105 : 0.057
           const Y = (k) => y - sag * (1 - (k / 2 - 1) ** 2)
           for (let k = 0; k < 4; k++) {
             const [u, v] = point(a + k * 9, b),
               [s, t] = point(a + k * 9 + 9, b)
-            trees.face(u, Y(k), v, s, Y(k + 1), t, 0, j === 3 ? 0.105 : 0.057, 0, white, 0x242424, 1)
+            // Both faces share the support poles' draw distance and single-sided material.
+            near.face(u, Y(k), v, s, Y(k + 1), t, 0, thickness, 0, white, 0x242424, 1)
+            near.face(s, Y(k + 1), t, u, Y(k), v, 0, thickness, 0, white, 0x242424, 1)
           }
         }
       }
@@ -504,7 +515,7 @@ export class City {
     if (far.idx.length) block.far = far.build(this.scene, this.lit, 'Buildings')
     if (near.idx.length) block.near = near.build(this.scene, this.lit, 'Street details')
     if (lit.idx.length) block.lit = lit.build(this.scene, this.signs, 'Shop signs')
-    if (trees.idx.length) block.trees = trees.build(this.scene, this.plants, 'Canopy and utility wires')
+    if (trees.idx.length) block.trees = trees.build(this.scene, this.plants, 'Vegetation and cutouts')
     this.blocks.push(block)
   }
   update(x, z, time, night, quality = 1) {

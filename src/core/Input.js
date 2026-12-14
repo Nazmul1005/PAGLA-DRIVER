@@ -66,7 +66,8 @@ export class Input {
       g.sound.start()
       if (e.target.matches('#view canvas')) g.rig.drag = true
     })
-    addEventListener('pointerup', () => (g.rig.drag = false))
+    for (const event of ['pointerup', 'pointercancel'])
+      addEventListener(event, () => (g.rig.drag = false))
     addEventListener('pointermove', (e) => {
       if (g.rig.drag) g.rig.look += e.movementX * 0.005 * g.opt.mouse
     })
@@ -83,7 +84,8 @@ export class Input {
       Number(down('right', 'ArrowRight')) - Number(down('left', 'ArrowLeft')) ||
       (Math.abs(axis) > 0.13 ? axis : 0)
     this.hand = this.keys.has(k.hand) || !!p?.buttons[0]?.pressed
-    if (p)
+    if (!p) this.held.length = 0
+    else
       for (const [i, a] of pad) {
         const v = p.buttons[i]?.pressed
         if (v && !this.held[i]) g.action(a)

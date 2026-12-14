@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { gateRadius } from './Race.js'
 import { height } from '../world/Layout.js'
 import { createCar } from '../vehicles/Models.js'
 import { pose } from '../core/Camera.js'
@@ -24,12 +25,12 @@ export class Markers {
       this.gate.add(o)
     }
     for (let sign of [-1, 1]) {
-      bar(solid, sign * 10, 3, 0.23, 6, 0.23)
-      bar(beam, sign * 10, 8, 0.8, 16, 0.8)
+      bar(solid, sign * gateRadius, 3, 0.23, 6, 0.23)
+      bar(beam, sign * gateRadius, 8, 0.8, 16, 0.8)
       bar(solid, sign * 0.8, 7.2, 1.96, 0.36, 0.4, sign * 0.62)
     }
-    bar(beam, 0, 0.3, 20, 0.6, 1.6)
-    bar(solid, 0, 0.03, 20, 0.035, 0.23)
+    bar(beam, 0, 0.3, gateRadius * 2, 0.6, 1.6)
+    bar(solid, 0, 0.03, gateRadius * 2, 0.035, 0.23)
   }
   update(race, dt, visible) {
     this.gate.visible = !!race && visible

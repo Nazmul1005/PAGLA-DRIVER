@@ -79,6 +79,67 @@ try {
     await page.evaluate(() => [paglaDriver.s.speed, paglaDriver.s.z, paglaDriver.frames, paglaDriver.draws, paglaDriver.sound.ctx?.state]),
   )
   await snap('drive')
+  if (process.argv.includes('travel')) {
+    // Check the same view after every trip so renderer counts are comparable.
+    const { divisions, selectCity } = await import('../src/world/Bangladesh.js')
+    const { landmarks, refreshLandmarks } = await import('../src/gameplay/Save.js')
+    // Keep the reflection pass active consistently, even on slower adapters.
+    await page.evaluate(() => {
+      paglaDriver.opt.scale = 0.5
+      paglaDriver.resize()
+    })
+    const samples = []
+    const start = await page.evaluate(() => paglaDriver.player.credits)
+    const stops = new Map()
+    for (let i = 0; i <= divisions.length * 2; i++) {
+      const { id } = divisions[i % divisions.length]
+      if (i > 0) {
+        await key('b')
+        await mode('divisions')
+        await page.locator('[data-act=travel][data-val="' + id + '"]').click()
+        await page.waitForFunction((id) => paglaDriver.city.id === id && paglaDriver.mode === 'drive', id)
+      }
+      selectCity(id)
+      refreshLandmarks()
+      const points = landmarks.map(([x, z]) => [x, z])
+      const returning = stops.has(id)
+      const result = await page.evaluate((points) => {
+        const g = paglaDriver
+        const arrival = [g.s.x, g.s.z]
+        const initial = g.player.credits
+        for (const [x, z] of points) {
+          g.s.reset(x, z)
+          g.tick()
+          g.tick()
+        }
+        g.rig.fresh = true
+        return { arrival, found: g.player.found.length, paid: g.player.credits - initial }
+      }, points)
+      if (returning) assert.deepEqual(result.arrival, stops.get(id), id + ' saved position')
+      assert.equal(result.found, points.length, id + ' discoveries')
+      assert.equal(result.paid, returning ? 0 : 650 * points.length, id + ' discovery rewards')
+      stops.set(id, points.at(-1))
+      await render(6)
+      const sample = await page.evaluate(() => {
+        const g = paglaDriver
+        if (!g.camera.matrixWorld.elements.every(Number.isFinite)) throw Error('Invalid camera after travel')
+        const { textures, geometries } = g.renderer.info.memory
+        return { textures, geometries }
+      })
+      samples.push(sample)
+    }
+    console.log('Travel renderer counts', samples.filter((_, i) => i % divisions.length === 0))
+    for (const name of ['textures', 'geometries']) {
+      const baseline = samples[divisions.length][name]
+      assert(Number.isFinite(baseline) && baseline > 0)
+      // Adaptive scaling may disable reflections for one visit (three textures).
+      const tolerance = name === 'textures' ? 3 : 1
+      assert(samples.at(-1)[name] <= baseline + tolerance, name + ' grew on repeat visits')
+    }
+    const earned = await page.evaluate(() => paglaDriver.player.credits) - start
+    assert.equal(earned, divisions.length * landmarks.length * 650)
+    console.log(divisions.length * 2, 'division switches, all discoveries, one-time payout ৳' + earned)
+  }
   if (process.argv.includes('lap')) {
     await key('Escape')
     await click('events')
@@ -243,6 +304,14 @@ try {
       if (paglaDriver.opt.cam !== 2 || paglaDriver.input.turn !== 0.55 || paglaDriver.input.gas !== 0.6)
         throw Error('Gamepad integration failed')
       delete navigator.getGamepads
+    })
+    await page.evaluate(() => {
+      const g = paglaDriver
+      g.input.poll()
+      if (g.input.held.length) throw Error('Gamepad remained latched after disconnect')
+      g.rig.drag = true
+      window.dispatchEvent(new PointerEvent('pointercancel'))
+      if (g.rig.drag) throw Error('Camera remained in drag mode after cancellation')
     })
     await key('Escape')
     await click('settings')

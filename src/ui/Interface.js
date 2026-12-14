@@ -6,7 +6,7 @@ import { district, districts } from '../world/Layout.js'
 import { landmarks } from '../gameplay/Save.js'
 import { keyName, labels } from '../core/Input.js'
 import { cameraNames } from '../core/Camera.js'
-import { drawMap, mapTarget } from './Map.js'
+import { directions, drawMap, mapTarget } from './Map.js'
 const icons = {
   drive: 'M6 3L21 12 6 21Z',
   new: 'M4 12h16M12 4v16',
@@ -462,9 +462,10 @@ export class Interface {
     text('speed', String(Math.round(Math.abs(s.speed) * 3.6)).padStart(3, '0'))
     text('gear', s.gear < 0 ? 'R' : s.gear)
     $('tach').firstChild.style.width = s.rpm / 81 + '%'
-    const point = r?.point || g.waypoint,
-      d = point ? g.distance(point) : 0
-    drawMap($('radar'), g)
+    const guidance = !r && g.waypoint ? directions(s, g.waypoint) : null
+    const point = r?.point || guidance?.next,
+      d = r ? g.distance(point) : guidance?.distance
+    drawMap($('radar'), g, false, guidance)
     html('place', ico('pin') + '<span>'+city.name+'</span> · ' + districts[district(s.x, s.z)])
     html('damage',s.damage>.005?'<strong>Damage '+Math.max(1,Math.round(s.damage*100))+'%</strong> &nbsp; '+key(g.opt.keys.recover)+' Repair':'')
     html(

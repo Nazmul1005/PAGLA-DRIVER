@@ -46,7 +46,7 @@ Look for models of **Shaheed Minar** in Dhaka, the **port cranes** in Chattogram
 | --- | --- |
 | ![White pillars against a red disc in Dhaka](docs/showcase/dhaka-shaheed-minar.jpg) | ![Clock tower with a Bengali and English sign in Sylhet](docs/showcase/sylhet-clock.jpg) |
 
-The map faces north. The radar turns with the car. Follow the cyan line for a suggested route, or use the arrow for the direct bearing. Pink numbers mark events. Each new discovery earns **৳650** and a gold star.
+The map faces north. The radar turns with the car. Follow the cyan line and compass arrow to the next turn. In free roam the distance follows the suggested route. Enter underground parking from the main avenue on its east side. Pink numbers mark events. Each new discovery earns **৳650** and a gold star.
 
 ## Garage
 
@@ -71,7 +71,7 @@ Paint changes are free for owned vehicles. Each car has three upgrade stages cos
 
 ## Race calendar
 
-Two events are open at the start. Each first win unlocks another route until all six are available. Cities share routes and rewards. The table uses Dhaka’s event names. Repeat wins earn taka. Racing replaces regular road traffic with the event field. Timed and drift events run solo. For drift points, enter a turn with speed, briefly pull the handbrake, release it and countersteer. Points require forward speed and actual sideways motion. Recovery leaves the clock running.
+Two events are open at the start. Each first win unlocks another route until all six are available. Cities share routes and rewards. The table uses Dhaka’s event names. Repeat wins earn taka. Racing replaces regular road traffic with the event field. Timed and drift events run solo. For drift points, enter a turn with speed, briefly pull the handbrake, release it and countersteer. Points require forward speed and actual sideways motion. Recovery leaves the clock running. Press **R** to repair the car and return to a clear spot on the road or at the last checkpoint. If the road is blocked, wait for traffic to move and try again.
 
 | Event | Route length including laps | Win condition | Win payout |
 | --- | ---: | --- | ---: |
@@ -109,7 +109,7 @@ The game pauses when the window loses focus. In **Controls**, select a key and p
 
 **Continue** appears after progress is saved. It restores the last free-roam position. **Free Roam** returns to your current city’s starting point with your garage and records intact. **New Game** asks before replacing an existing profile. Settings survive a new game.
 
-Each city remembers your last position and discoveries. Your balance, cars, upgrades, race unlocks and best times travel with you. Changing cities clears your waypoint.
+Each city remembers your last position and discoveries. Your balance, cars, upgrades, race unlocks and best times travel with you. Changing cities clears your waypoint. If the saved stop is now blocked or underwater, the game looks for a safe location nearby. An invalid setting resets independently of your garage and balance.
 
 The game uses the browser's localStorage key `pagla-driver.1` for the profile, garage, balance, records, discoveries, free-roam coordinates and preferences. If no new save exists, the game reads the previous edition’s save from the same browser storage. It keeps that original save intact. Saving happens after purchases and results, periodically while driving, and when leaving free roam. Races, waypoints and the weather clock are session state. Storage can be tied to the file path or browser profile. An offline file opened under a different name may have separate storage. To keep your offline progress, back up the previous HTML and put the new HTML at the same path and filename in the same browser profile. Private browsing, blocked storage and clearing site data can make progress temporary.
 
@@ -129,13 +129,18 @@ If WebGPU initialization fails, the game attempts WebGL2. On graphics device los
 npm ci
 npm run build
 npm test
+PAGLA_RACE_SWEEP=1 npm test
 npx playwright install chromium
 node scripts/check.mjs gpu suite launcher
 node scripts/check.mjs metal suite
+node scripts/check.mjs gpu travel
+node scripts/check.mjs metal travel
 node scripts/check.mjs gpu lap
 node scripts/check.mjs gpu scenes
 ```
 
-The GPU checks require a usable WebGPU adapter. The metal option runs full Chromium with WebGL2 and requests Metal on macOS. For a software WebGL2 check run `npm run test:browser`. Software rendering can be slow. Use `CHROMIUM_PATH` for an installed Chromium executable. Screenshots go to `artifacts/pagla-driver/` under the graphics backend name. Run suite, lap and scenes as separate invocations so each starts with a fresh browser profile. Append `?debug=1` to the game address to inspect `window.paglaDriver` in developer tools.
+The optional race sweep runs 3,840 simulations with recovery after a prolonged stall. Each travel check makes 16 division changes and verifies camera state, rendering resource counts, saved stops and all 56 one-time bonuses.
+
+The GPU checks require a usable WebGPU adapter. The metal option runs full Chromium with WebGL2 and requests Metal on macOS. For a software WebGL2 check run `npm run test:browser`. Software rendering can be slow. Use `CHROMIUM_PATH` for an installed Chromium executable. Screenshots go to `artifacts/pagla-driver/` under the graphics backend name. Run suite, travel, lap and scenes as separate invocations so each starts with a fresh browser profile. Append `?debug=1` to the game address to inspect `window.paglaDriver` in developer tools.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation, test coverage, trade-offs and performance measurements.

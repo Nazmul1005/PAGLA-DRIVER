@@ -1,4 +1,5 @@
 import {city,divisions} from '../world/Bangladesh.js'
+import { events } from './Race.js'
 import { defaults } from '../core/Input.js'
 import { cars } from '../vehicles/Cars.js'
 const slot = 'pagla-driver.1'
@@ -31,50 +32,73 @@ export const profile = () => ({
   division:city.id,
   visits:{},
 })
+// A damaged preference or city record should never wipe unrelated progress.
+function preferences(saved) {
+  const opt = settings()
+  const choices = {
+    quality: [0, 1, 2], resolution: [0, 720, 1080, 1440], cam: [0, 1, 2, 3, 4],
+    weather: [-1, 0, 1, 2, 3, 4, 5], hour: [-1, 6, 12, 18, 21],
+    shadows: [false, true], reflections: [false, true],
+  }
+  for (const [key, values] of Object.entries(choices))
+    if (values.includes(saved?.[key])) opt[key] = saved[key]
+  const ranges = { scale: [0.5, 1.5], volume: [0, 1], previousVolume: [0.01, 1], mouse: [0.25, 2], fov: [48, 86] }
+  for (const [key, [min, max]] of Object.entries(ranges)) {
+    const n = saved?.[key]
+    if (Number.isFinite(n) && n >= min && n <= max) opt[key] = n
+  }
+  const keys = { ...defaults }
+  for (const action of Object.keys(keys)) {
+    const code = saved?.keys?.[action]
+    if (typeof code === 'string' && /^(Key[A-Z]|Digit[0-9]|Space|Shift(Left|Right))$/.test(code))
+      keys[action] = code
+  }
+  // A partial remap must not make another action unreachable.
+  if (new Set(Object.values(keys)).size === Object.keys(keys).length) opt.keys = keys
+  return opt
+}
+function indices(values, count) {
+  if (!Array.isArray(values)) return []
+  return [...new Set(values.filter((i) => Number.isInteger(i) && i >= 0 && i < count))]
+}
+function cityState(state) {
+  const place = state?.place
+  const valid = Array.isArray(place) && place.length === 3 && place.every(Number.isFinite) &&
+    Math.abs(place[0]) < 1614 && Math.abs(place[1]) < 1614
+  return { place: valid ? place : [-4, 80, 0], found: indices(state?.found, landmarks.length) }
+}
 export function load() {
   let data
   try {
     // Import on the next regular save and leave the old slot intact.
     data = JSON.parse(localStorage.getItem(slot) ?? localStorage.getItem(legacySlot))
   } catch {}
-  const opt = { ...settings(), ...data?.opt, keys: { ...defaults, ...data?.opt?.keys } }
-  const player = { ...profile(), ...data?.player }
-  const reset = () => ({ player: profile(), opt: settings() })
-  for (const [k, defaultValue] of Object.entries(settings()))
-    if (k !== 'keys' && typeof opt[k] !== typeof defaultValue) return reset()
-  if (
-    ![0, 1, 2, 3, 4].includes(opt.cam) ||
-    ![-1, 0, 1, 2, 3, 4, 5].includes(opt.weather) ||
-    ![0, 1, 2].includes(opt.quality)
-  )
-    return reset()
-  if (
-    Object.values(opt.keys).some(
-      (k) => typeof k !== 'string' || !/^(Key[A-Z]|Digit[0-9]|Space|Escape|Shift(Left|Right))$/.test(k),
-    )
-  )
-    return reset()
-  if (
-    !Number.isInteger(player.index) ||
-    !cars[player.index] ||
-    !['level', 'place', 'found', 'colors', 'wins', 'owned'].every((k) => Array.isArray(player[k]))
-  )
-    return reset()
-  if (
-    player.place.length !== 3 ||
-    !player.place.every(Number.isFinite) ||
-    !Number.isFinite(player.credits) ||
-    !player.best
-  )
-    return reset()
-  if (
-    cars.some((_, i) => ![0, 1, 2, 3].includes(player.level[i]) || !/^#[0-9a-f]{6}$/i.test(player.colors[i]))
-  )
-    return reset()
-  if(!divisions.some(c=>c.id===player.division)) player.division='dhaka'
-  if(!data?.player?.division) player.place=[-4,80,0]
-  if(!player.visits || typeof player.visits!=='object' || Array.isArray(player.visits)) player.visits={}
-  return { player, opt }
+  const saved = data?.player
+  const player = profile()
+  if (saved) {
+    player.started = saved.started === true
+    if (Number.isSafeInteger(saved.credits) && saved.credits >= 0) player.credits = saved.credits
+    player.owned = indices(saved.owned, cars.length)
+    if (!player.owned.includes(0)) player.owned.unshift(0)
+    if (player.owned.includes(saved.index)) player.index = saved.index
+    for (const i of player.owned) {
+      const level = saved.level?.[i], color = saved.colors?.[i]
+      if ([0, 1, 2, 3].includes(level)) player.level[i] = level
+      if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) player.colors[i] = color
+    }
+    player.wins = indices(saved.wins, events.length)
+    for (const i of player.wins) {
+      const best = saved.best?.[i]
+      if (Number.isFinite(best) && best > 0) player.best[i] = best
+    }
+    if (divisions.some(({id}) => id === saved.division)) {
+      player.division = saved.division
+      Object.assign(player, cityState(saved))
+    } else player.found = indices(saved.found, landmarks.length)
+    for (const {id} of divisions)
+      if (saved.visits?.[id]) player.visits[id] = cityState(saved.visits[id])
+  }
+  return { player, opt: preferences(data?.opt) }
 }
 export function save(g) {
   const { player, opt, s } = g
@@ -89,10 +113,8 @@ export function save(g) {
 export function travel(player, destination) {
   if (!divisions.some(c=>c.id===destination) || player.division===destination) return
   player.visits[player.division]={place:player.place,found:player.found}
-  const state=player.visits[destination]
-  player.division=destination
-  player.place=Array.isArray(state?.place) && state.place.length===3 && state.place.every(Number.isFinite) ? state.place : [-4,80,0]
-  player.found=Array.isArray(state?.found) ? state.found : []
+  player.division = destination
+  Object.assign(player, cityState(player.visits[destination]))
 }
 export const landmarks=[]
 export function refreshLandmarks(){

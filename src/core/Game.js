@@ -1,6 +1,7 @@
 import { Physics, step } from '../vehicles/Physics.js'
+import { recoveryClear } from '../vehicles/Contacts.js'
 import { tune, cars } from '../vehicles/Cars.js'
-import { grid, gap, clamp } from '../world/Layout.js'
+import { grid, gap, clamp, parkingLot } from '../world/Layout.js'
 import {city,selectCity} from '../world/Bangladesh.js'
 import { load, profile, save, landmarks, travel, refreshLandmarks } from '../gameplay/Save.js'
 import { events, Race } from '../gameplay/Race.js'
@@ -145,20 +146,50 @@ export class Game {
     this.persist()
     this.ui.show()
   }
+  checkArrival() {
+    const { x, z, yaw } = this.s
+    // Saved positions can predate a building or land in a new traffic pattern.
+    this.life.update(x, z, this.time, this.sky.night, this.opt.quality)
+    const water = gap(x) > 16 && gap(z) > 16 &&
+      (z > 1120 || (x > 320 && x < 480 && z > 160 && z < 480))
+    if (water || this.world.blocked(x, 0, z) || !recoveryClear(x, z, yaw, null, this.life.traffic)) {
+      if (!this.recover()) this.s.reset()
+    }
+  }
   recover() {
     const s = this.s
-    if (this.race) this.race.recover(s)
+    let recovered = false
+    if (this.race) recovered = this.race.recover(s, this.world)
     else {
-      const x = clamp(s.x, -1600, 1600),
-        z = clamp(s.z, -1600, 1600)
-      if (gap(x) < gap(z)) s.reset(grid(x), z, z < -1500 ? Math.PI : 0)
-      else s.reset(x, grid(z), x > 1500 ? -Math.PI / 2 : Math.PI / 2)
+      const x = clamp(s.x, -1600, 1600), z = clamp(s.z, -1600, 1600)
+      const vertical = gap(x) < gap(z)
+      const yaw = vertical ? (z < -1500 ? Math.PI : 0) : (x > 1500 ? -Math.PI / 2 : Math.PI / 2)
+      // Try the closest spot first, then both directions along that road.
+      for (const offset of [0, -6, 6, -12, 12, -18, 18, -24, 24]) {
+        const px = vertical ? grid(x) : x + offset, pz = vertical ? z + offset : grid(z)
+        if (Math.max(Math.abs(px), Math.abs(pz)) > 1600) continue
+        if (!recoveryClear(px, pz, yaw, this.world, this.life.traffic)) continue
+        s.reset(px, pz, yaw)
+        recovered = true
+        break
+      }
+    }
+    if (!recovered) {
+      this.ui.note('Road blocked. Try recovery again in a moment.')
+      return false
     }
     this.rig.fresh = true
     this.ui.note('Car recovered and repaired')
+    return true
   }
   get near() {
     return events.findIndex((e, i) => i <= this.player.wins.length + 1 && this.distance(e.points[0]) < 26)
+  }
+  reached([x, z], radius) {
+    if (Math.hypot(this.s.x - x, this.s.z - z) >= radius) return false
+    // Only the east ramp connects parking to the street. Don't collect through a wall.
+    if (parkingLot(x, z) === parkingLot(this.s.x, this.s.z)) return true
+    return Math.max(x, this.s.x) >= -16 && z > 176 && z < 304 && this.s.z > 176 && this.s.z < 304
   }
   distance([x, z]) {
     return Math.hypot(this.s.x - x, this.s.z - z)
@@ -214,6 +245,8 @@ export class Game {
         this.do('drive')
         break
       case 'drive':
+        if (!this.race && (this.mode === 'home' || this.mode === 'loading' || this.stack.includes('home')))
+          this.checkArrival()
         p.started = true
         this.show('drive')
         this.persist()
@@ -244,6 +277,7 @@ export class Game {
           p.credits -= c.cost
           p.owned.push(i)
         }
+        if (i !== p.index) this.s.reset(this.s.x, this.s.z, this.s.yaw)
         p.index = i
         p.started = true
         this.refresh()
@@ -335,12 +369,12 @@ export class Game {
         this.timer = 0
         this.persist()
       }
-      if (this.waypoint && this.distance(this.waypoint) < 19) {
+      if (this.waypoint && this.reached(this.waypoint, 19)) {
         this.waypoint = null
         this.ui.note('Waypoint reached')
       }
       for (let j = 0; j < landmarks.length; j++)
-        if (!p.found.includes(j) && this.distance(landmarks[j]) < 32) {
+        if (!p.found.includes(j) && this.reached(landmarks[j], 32)) {
           p.found.push(j)
           p.credits += 650
           this.ui.note(landmarks[j][2] + ' discovered   +৳650')

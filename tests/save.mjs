@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { load, profile, save, settings } from '../src/gameplay/Save.js'
+import { load, profile, save, settings, travel } from '../src/gameplay/Save.js'
 
 const current = 'pagla-driver.1'
 const legacy = 'shuto-eden.1'
@@ -67,4 +67,38 @@ test('Blocked browser storage leaves the game playable with default settings', (
   const game = load()
   assert.deepEqual(game, { player: profile(), opt: settings() })
   assert.equal(save(game), false)
+})
+
+test('Out-of-range settings and conflicting bindings leave the rest of a save intact', (t) => {
+  const player = { ...profile(), started: true, credits: 12345, index: 1, owned: [0, 1], found: [4] }
+  player.level[1] = 3
+  const opt = {
+    quality: 7, resolution: -1, scale: 30, shadows: null, reflections: false, hour: 43, weather: 99,
+    volume: 0, previousVolume: 0.6, mouse: '1', cam: -1, fov: 0, keys: { gas: 'KeyS' },
+  }
+  storage(t, { getItem: () => JSON.stringify({ player, opt }) })
+  assert.deepEqual(load(), { player, opt: { ...settings(), reflections: false, volume: 0, previousVolume: 0.6 } })
+})
+
+test('Only valid records, cars and in-bounds city stops are restored', (t) => {
+  const record = {
+    division: 'dhaka', place: [0, -1760, 1], found: [1, 1, 99, null, '0', 6],
+    visits: { sylhet: { place: [99999, 0, 0], found: [1, -1, 5] }, unknown: {} },
+    index: 4, owned: [1, 1, -2, 30], level: [5, 2], colors: [4, '#fed001'],
+    wins: [1, 0, 1, 8], best: { 0: 31, 1: 'bad', 8: -1 },
+  }
+  storage(t, { getItem: () => JSON.stringify({ player: record }) })
+  const { player } = load()
+  assert.deepEqual(player.place, profile().place)
+  assert.deepEqual(player.found, [1, 6])
+  assert.deepEqual(player.owned, [0, 1])
+  assert.equal(player.index, 0)
+  assert.deepEqual(player.level, [0, 2, 0, 0, 0])
+  assert.equal(player.colors[1], '#fed001')
+  assert.deepEqual(player.wins, [1, 0])
+  assert.deepEqual(player.best, { 0: 31 })
+  assert.deepEqual(Object.keys(player.visits), ['sylhet'])
+  travel(player, 'sylhet')
+  assert.deepEqual(player.place, profile().place)
+  assert.deepEqual(player.found, [1, 5])
 })

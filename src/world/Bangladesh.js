@@ -28,11 +28,9 @@ export function selectCity(id){
 }
 export const avenue = (k) => k===0 || Math.abs(k)===640 || Math.abs(k)===1600 ||
   Math.abs(Math.sin(k*.083 + city.seed)) < .2 + city.density*.55
-// The cross-river races share central crossings. Other junctions terminate at the quay.
-export function streetOpen(x,z,alongX){
-  if(z<1120) return true
-  if(alongX) return z!==1280 || (x>=-640 && x<960)
-  if(z>=1440) return [-1600,0,320,1280,1600,city.bridge].includes(x)
-  return [-1600,-640,0,320,960,1280,1600,city.bridge].includes(x)
+// The map, races and road meshes share a continuous grid, including the river decks.
+export const junction = (x, z) =>
+  Math.abs(x) <= 1600 && Math.abs(z) <= 1600 && x % 160 === 0 && z % 160 === 0
+export function streetOpen(x, z, alongX) {
+  return junction(x, z) && junction(x + (alongX ? 160 : 0), z + (alongX ? 0 : 160))
 }
-export const junction = (x,z)=>z!==1280 || (x>=-640 && x<=960) || streetOpen(x,z,false)

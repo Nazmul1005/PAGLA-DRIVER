@@ -513,14 +513,22 @@ export class Life {
         const region = district(i, j)
         for (let axis = 0; axis < 2; axis++) {
           if (abs(axis ? j : i) === 640 || !streetOpen(i, j, !!axis)) continue
+          if (!axis && i === 0 && j === 960) continue // No sidewalk inside the tunnel.
+          // Paths on ramps and below the metro pass on either side of the lamps,
+          // inside the rail or pillars. Turn around before reaching the first lamp.
+          const narrow = (this.train && axis && j === -320) || height(i, j) > 0 ||
+            height(i + (axis ? 160 : 0), j + (axis ? 0 : 160)) > 0
           const count = region === 2 ? 2 : Math.round((region === 0 ? 8 + q : 5) * (0.5 + city.density * 0.6))
           for (let n = 0; n < count; n++) {
             const id = (i * 7 + j * 3) / 160 + n * 17 + axis * 9 + city.seed
-            const speed = 1.12 + 0.11 * (id & 3),
+            // A shared pace per sidewalk keeps the fixed phase gaps between walkers.
+            const speed = 1.12 + 0.11 * (id & 1),
               phase = id * 53 + 19
             const u = mod(t * speed + phase, 228),
               dir = u < 114 ? 1 : -1
-            const a = (n % 2 === 0 ? 1 : -1) * (12.7 + mod(id, 3) * 0.87),
+            const lane = dir * Math.min(1, Math.min(u, abs(114 - u), 228 - u) / 3)
+            const offset = narrow ? 11.97 + lane * 0.51 : 13.7 + lane * 1.1
+            const a = (n % 2 === 0 ? 1 : -1) * offset,
               b = 137 - abs(u - 114)
             const cx = i + (axis ? b : a),
               cz = j + (axis ? a : b),

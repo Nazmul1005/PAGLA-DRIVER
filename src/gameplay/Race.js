@@ -1,4 +1,6 @@
-import {city} from '../world/Bangladesh.js'
+import { city } from '../world/Bangladesh.js'
+import { cars } from '../vehicles/Cars.js'
+import { recoveryClear } from '../vehicles/Contacts.js'
 import { clamp } from '../world/Layout.js'
 
 // Keep start lines and finish lines on the same straight for lap events.
@@ -121,8 +123,8 @@ export const events = [
     ],
   },
 ]
-const gate = 15,
-  bend = 22
+export const gateRadius = 15
+const bend = 22
 function route(points) {
   const path = []
   let length = 0
@@ -214,7 +216,16 @@ export class Race {
         const rival = {
           distance: -5 - i * 4,
           speed: 0,
-          lane: [-5, 5, 0][i],
+          // Leave room for a stationary car on the centerline, including lap two.
+          lane: [-5.5, 5.5, -2.75][i],
+          mass: cars[i + 1].mass,
+          hit(dvx, dvz) {
+            // Rivals stay on their racing lines. Apply the impulse along the tangent.
+            const dx = Math.sin(this.yaw), dz = -Math.cos(this.yaw)
+            this.speed = clamp(this.speed + dx * dvx + dz * dvz, 0, this.max)
+            this.vx = dx * this.speed
+            this.vz = dz * this.speed
+          },
           max: pace * (1 - i * 0.075),
           cornerSpeed: 11 - i * 0.6,
           acceleration: (index === 0 ? 5.5 : 8.6) - i * 0.42,
@@ -227,9 +238,22 @@ export class Race {
   get point() {
     return this.event.points[this.next]
   }
-  recover(s) {
+  recover(s, world) {
     const p = this.path[this.next - 1]
-    s.reset(p.x, p.z, Math.atan2(p.dx, -p.dz))
+    const yaw = Math.atan2(p.dx, -p.dz)
+    // At a turn, the outside racing line can pass through the gate center.
+    // Prefer the open side of the junction if a rival is approaching the bend.
+    const prev = this.path[this.next - 2]
+    const spots = [0, -9, 9, -4, 4].map((offset) => [p.x - p.dz * offset, p.z + p.dx * offset])
+    if (prev?.corner && this.rivals.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < 48)) {
+      spots.unshift([p.x + (prev.dx - p.dx) * 8, p.z + (prev.dz - p.dz) * 8])
+    }
+    for (const [x, z] of spots) {
+      if (!recoveryClear(x, z, yaw, world, this.rivals)) continue
+      s.reset(x, z, yaw)
+      return true
+    }
+    return false
   }
   tick(s, dt) {
     if (this.finished) return
@@ -250,13 +274,23 @@ export class Race {
     }
     for (const r of this.rivals) {
       if (r.distance >= this.total) continue
-      r.brake = r.speed > r.allowed + 0.1 ? 1 : 0
-      r.speed += clamp(r.allowed - r.speed, -10 * dt, r.acceleration * dt)
+      // Brake for a slower car on this line. A sudden cut-in can still cause a crash.
+      const dx = s.x - r.x, dz = s.z - r.z
+      const sin = Math.sin(r.yaw), cos = Math.cos(r.yaw)
+      const ahead = dx * sin - dz * cos
+      let allowed = r.allowed
+      if (ahead > 0 && Math.abs(dx * cos + dz * sin) < 2.15) {
+        const lead = Math.max(0, s.speed * Math.cos(s.yaw - r.yaw))
+        allowed = Math.min(allowed, Math.sqrt(lead ** 2 + 18 * Math.max(0, ahead - 6)))
+      }
+      r.brake = r.speed > allowed + 0.1 ? 1 : 0
+      r.speed += clamp(allowed - r.speed, -10 * dt, r.acceleration * dt)
       r.advance = dt * r.speed
       r.distance += r.advance
       if (r.distance >= this.total) {
         r.distance = this.total
         r.speed = 0
+        r.hit = null
       }
       locate(r, path, this.length, this.total)
     }
@@ -265,10 +299,13 @@ export class Race {
     const dist = Math.hypot(x - s.x, z - s.z)
     const progress = (this.lap - 1) * this.length + p.end - dist
     this.position = 1
-    // The player's finish is the near edge of the final gate. Use that same
-    // timing line for rivals, even after their cars stop at the gate center.
-    for (const r of this.rivals) if (r.distance > progress || r.distance >= this.total - gate) this.position++
-    if (dist > gate) return
+    // Both players and rivals must enter the same circular finish gate.
+    const finishing = this.lap === event.laps && this.next === path.length && dist <= gateRadius
+    for (const r of this.rivals) {
+      const finish = this.total - Math.sqrt(gateRadius ** 2 - r.lane ** 2)
+      if (r.distance >= finish || (!finishing && r.distance > progress)) this.position++
+    }
+    if (dist > gateRadius) return
     if (this.next < path.length) this.next++
     else if (this.lap < event.laps) {
       this.lap++
