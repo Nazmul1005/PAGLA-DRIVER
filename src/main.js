@@ -168,7 +168,7 @@ async function init() {
     roads.update(x, z, g.time, sky.wet, opt.reflections && !safe && (adaptive > 0.64 || home) && !tour)
     life.update(x, z, g.time, sky.night, q, !g.race)
     markers.update(g.race, motion, !home && !tour)
-    g.sound.update(s, opt.volume, opt.cam === 2, sky.rain, life.train, parking(x, z) || tunnel(x, z), drive)
+    g.sound.update(s, opt, sky.rain, life.train, parking(x, z) || tunnel(x, z), drive)
     try {
       fx.render(renderer, camera, q, home, s.speed)
     } catch (e) {

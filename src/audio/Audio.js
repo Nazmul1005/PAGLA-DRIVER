@@ -1,4 +1,5 @@
 import { clamp, district } from '../world/Layout.js'
+import { menuMusic } from './MenuMusic.js'
 
 const banks = { Street: 4, Drift: 6, Sport: 6, Muscle: 8, Hyper: 10 }
 
@@ -38,6 +39,7 @@ export class Sound {
     limiter.knee.value = 10
     limiter.connect(ctx.destination)
     this.main = gain(limiter, 0)
+    this.music = gain(this.main)
     this.drive = gain(this.main)
     this.cabin = lowPass(this.drive, 14000)
     // Reflections off the tunnel walls. A low-pass feedback path loses
@@ -104,13 +106,25 @@ export class Sound {
     this.rails = hiss(540, 0.65, 'bandpass', this.railPan)
     this.motor = tone('triangle', this.railPan)
     this.hitTime = -1
+
+    // Share a single playhead across menus, previews and trips. Keep engine
+    // audio available even if the browser cannot allocate the music buffer.
+    try {
+      const track = ctx.createBufferSource()
+      track.buffer = menuMusic(ctx)
+      track.loop = true
+      track.connect(this.music)
+      track.start()
+    } catch (error) {
+      console.warn('Menu music unavailable', error)
+    }
   }
 
   // Two envelope types share the same one-shot routing. A zero final pitch
   // selects a low-pass filtered noise burst in place of a pitched note.
   burst(hz, endHz, level, duration, offset = 0, out = this.cabin) {
     const ctx = this.ctx
-    if (!ctx) return
+    if (ctx?.state !== 'running') return
     const t = ctx.currentTime + offset,
       envelope = ctx.createGain()
     envelope.gain.setValueAtTime(0, t)
@@ -148,16 +162,18 @@ export class Sound {
     this.burst(176, 0, 0.65, 2, 1.08)
   }
 
-  update(s, volume, cockpit, rain, train, inTunnel, running) {
-    if (!this.ctx) return
+  update(s, opt, rain, train, inTunnel, running) {
+    if (this.ctx?.state !== 'running') return
     const t = this.ctx.currentTime
     const set = (param, value, tau = 0.043) => param.setTargetAtTime(value, t, tau)
-    set(this.main.gain, clamp(volume, 0, 1), 0.022)
+    set(this.main.gain, clamp(opt.volume, 0, 1), 0.022)
+    set(this.music.gain, running ? 0 : opt.music, running || !opt.music ? 0.036 : 0.1)
     set(this.drive.gain, running ? 1 : 0, 0.028)
     if (!running) {
       this.gear = null
       return
     }
+    const cockpit = opt.cam === 2
     set(this.cabin.frequency, cockpit ? 1560 : 15500, 0.071)
     set(this.echo.gain, inTunnel ? 0.61 : 0, 0.14)
     const rpm = s.rpm || 850,

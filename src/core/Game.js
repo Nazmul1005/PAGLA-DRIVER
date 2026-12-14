@@ -31,6 +31,15 @@ export class Game {
   }
   start() {
     this.ui = new Interface(this)
+    // Try autoplay on open. Input retries on the first gesture if blocked.
+    this.sound.start()
+    this.sound.ctx?.addEventListener('statechange', () => this.ui.updateSound())
+    const visibility = () => {
+      if (document.hidden) this.sound.ctx?.suspend().catch(() => {})
+      else this.sound.start()
+    }
+    document.addEventListener('visibilitychange', visibility)
+    if (document.hidden) visibility()
     this.show('home')
     let prev = performance.now(),
       bank = 0
@@ -195,6 +204,7 @@ export class Game {
     return Math.hypot(this.s.x - x, this.s.z - z)
   }
   do(command, n) {
+    if (command === 'listen') return this.sound.start()
     const p = this.player,
       i = this.preview,
       c = cars[i]

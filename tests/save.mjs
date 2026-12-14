@@ -42,6 +42,19 @@ test('Existing progress and preferences move to PAGLA DRIVER on the next save', 
   assert.deepEqual(load(), game)
 })
 
+test('Menu music has an independent saved level and defaults on for old profiles', (t) => {
+  let value = JSON.stringify({ opt: { volume: 0.4 } })
+  storage(t, { getItem: () => value, setItem: (_, data) => { value = data } })
+  const game = load()
+  assert.ok(game.opt.music > 0)
+  for (const level of [0, 0.35, 1]) {
+    game.opt.music = level
+    assert.ok(save(game))
+    assert.equal(load().opt.music, level)
+    assert.equal(load().opt.volume, 0.4)
+  }
+})
+
 test('An existing PAGLA DRIVER slot takes precedence even when unreadable', (t) => {
   const reads = []
   let value = JSON.stringify({ player: { credits: 3250 }, opt: { cam: 2 } })
@@ -74,7 +87,7 @@ test('Out-of-range settings and conflicting bindings leave the rest of a save in
   player.level[1] = 3
   const opt = {
     quality: 7, resolution: -1, scale: 30, shadows: null, reflections: false, hour: 43, weather: 99,
-    volume: 0, previousVolume: 0.6, mouse: '1', cam: -1, fov: 0, keys: { gas: 'KeyS' },
+    volume: 0, music: 1.1, previousVolume: 0.6, mouse: '1', cam: -1, fov: 0, keys: { gas: 'KeyS' },
   }
   storage(t, { getItem: () => JSON.stringify({ player, opt }) })
   assert.deepEqual(load(), { player, opt: { ...settings(), reflections: false, volume: 0, previousVolume: 0.6 } })

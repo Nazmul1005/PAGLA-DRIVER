@@ -11,6 +11,7 @@ export const settings = () => ({
   shadows: true,
   reflections: true,
   volume: 0.48,
+  music: 0.7,
   mouse: 1,
   cam: 0,
   fov: 60,
@@ -42,7 +43,7 @@ function preferences(saved) {
   }
   for (const [key, values] of Object.entries(choices))
     if (values.includes(saved?.[key])) opt[key] = saved[key]
-  const ranges = { scale: [0.5, 1.5], volume: [0, 1], previousVolume: [0.01, 1], mouse: [0.25, 2], fov: [48, 86] }
+  const ranges = { scale: [0.5, 1.5], volume: [0, 1], music: [0, 1], previousVolume: [0.01, 1], mouse: [0.25, 2], fov: [48, 86] }
   for (const [key, [min, max]] of Object.entries(ranges)) {
     const n = saved?.[key]
     if (Number.isFinite(n) && n >= min && n <= max) opt[key] = n

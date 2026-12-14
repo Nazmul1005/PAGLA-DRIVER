@@ -66,6 +66,9 @@ export class Input {
       g.sound.start()
       if (e.target.matches('#view canvas')) g.rig.drag = true
     })
+    addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') g.sound.start()
+    })
     for (const event of ['pointerup', 'pointercancel'])
       addEventListener(event, () => (g.rig.drag = false))
     addEventListener('pointermove', (e) => {

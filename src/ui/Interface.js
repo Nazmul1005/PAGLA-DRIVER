@@ -138,6 +138,16 @@ export class Interface {
     clearTimeout(this.to)
     this.to = setTimeout(() => $('toast').classList.remove('on'), 2300)
   }
+  soundButton() {
+    const { sound, opt } = this.g
+    if (opt.volume && sound.ctx && sound.ctx.state !== 'running')
+      return button('listen', ico('mute') + 'Enable sound', '', 'icon listen')
+    return iconButton('mute', opt.volume ? 'Mute' : 'Enable sound', opt.volume ? 'mute' : 'off')
+  }
+  updateSound() {
+    const control = ui.querySelector('header [data-act=listen], header [data-act=mute]')
+    if (control) control.outerHTML = this.soundButton()
+  }
   show() {
     const g = this.g,
       { mode: m, player: p, opt: o, race: r } = g,
@@ -163,7 +173,7 @@ export class Interface {
       ui.innerHTML =
         '<header>' +
         balance(p) +
-        iconButton('mute', o.volume ? 'Mute' : 'Enable sound', o.volume ? 'mute' : 'off') +
+        this.soundButton() +
         (document.fullscreenEnabled ? iconButton('full', 'Fullscreen') : '') +
         '</header><div class="start">' +
         logo +
@@ -225,6 +235,7 @@ export class Interface {
           title('Credits') +
           '<p>PAGLA DRIVER takes you across all eight divisions of Bangladesh. Each city is a fictional course inspired by local streets, rivers and landmarks.</p>' +
           row('Design and development', 'Codex') +
+          row('Menu music', 'Buriganga Nights') +
           row('Rendering', 'Three.js') +
           row('Typography', 'Orbitron · Barlow · Noto Sans Bengali') +
           row('Active renderer', g.backend) +
@@ -420,7 +431,8 @@ export class Interface {
           range('scale', 'Render scale', 0.5, 1.5, 0.1) +
           check('shadows', 'Shadow maps') +
           check('reflections', 'Road reflections') +
-          range('volume', 'Volume', 0, 1, 0.01) +
+          range('volume', 'Master volume', 0, 1, 0.01) +
+          range('music', 'Menu music', 0, 1, 0.01) +
           range('mouse', 'Look sensitivity', 0.25, 2, 0.05) +
           select('cam', 'Camera', cameraNames) +
           range('fov', 'Field of view', 48, 86, 1) +

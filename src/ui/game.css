@@ -134,6 +134,13 @@ header {
 .icon {
   width: 2.55em;
 }
+.icon.listen {
+  width: auto;
+  gap: 0.5em;
+  padding: 0 0.85em;
+  color: #8ffadb;
+  font-weight: 800;
+}
 footer {
   left: var(--inset);
   bottom: 4.8vh;
@@ -579,7 +586,8 @@ output {
   border-color: #ff6688;
 }
 [data-mode='settings'] .row {
-  min-height: 2.25em;
+  min-height: 2.05em;
+  padding: 0.14em 0;
 }
 [data-mode='settings'] section {
   padding-top: 1.18em;

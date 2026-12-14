@@ -17,7 +17,7 @@ Explore all eight divisions of Bangladesh. Start under the lights of Shahbag, ch
 
 **8 cities &nbsp; / &nbsp; 5 cars &nbsp; / &nbsp; 6 events &nbsp; / &nbsp; 56 discoveries**
 
-This single-player arcade racer runs offline in one HTML file. Your browser generates the streets, vehicles and engine sounds. Bring a keyboard or a standard gamepad.
+This single-player arcade racer runs offline in one HTML file. Your browser generates the streets, vehicles, engine sounds and menu music. Bring a keyboard or a standard gamepad.
 
 ## First drive
 
@@ -122,7 +122,9 @@ Choose **Settings** to see the active graphics backend. Balanced is the default.
 
 Weather cycles through clear, cloudy, light rain, heavy rain, thunderstorms and fog. Rain wets the road and changes grip. Under Dynamic, a weather stage lasts about 82 seconds and a full day lasts about 15 minutes of active play. Individual settings allow fixed weather and time. **Storm includes flashing lightning.** Choose Clear to avoid dynamic flashes.
 
-If WebGPU initialization fails, the game attempts WebGL2. On graphics device loss it attempts a compatibility restart with reduced effects. Append `?gl=1` to the HTML file address to force WebGL2. If both backends are unavailable, enable browser graphics acceleration or try another desktop browser. Sound uses Web Audio and starts after user interaction. Check the speaker button and volume under Settings if silent.
+If WebGPU initialization fails, the game attempts WebGL2. On graphics device loss it attempts a compatibility restart with reduced effects. Append `?gl=1` to the HTML file address to force WebGL2. If both backends are unavailable, enable browser graphics acceleration or try another desktop browser.
+
+**Buriganga Nights** plays on the home screen and continues through the garage, car changes, settings, city tour and other menus. It fades out when you drive or race and returns when you pause or view results. If your browser blocks autoplay, click **Enable sound** or press a key. Under **Settings**, turn **Menu music** down to zero to keep only sound effects. **Master volume** and the home screen speaker button control all sound. Your levels are saved automatically.
 
 ## Development and verification
 

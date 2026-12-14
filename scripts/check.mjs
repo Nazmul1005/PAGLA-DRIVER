@@ -45,6 +45,28 @@ try {
         .first()
         .click()
   const mode = async (m) => assert.equal(await page.evaluate(() => paglaDriver.mode), m)
+  // Measure the rendered signal after each gain, including the master mute.
+  const checkSound = async (expected) => {
+    await page.waitForFunction((expected) => {
+      const { sound } = paglaDriver
+      if (sound.ctx?.state !== 'running') return false
+      const meters = (window.audioMeters ??= ['music', 'drive', 'main'].map((bus) => {
+        const meter = sound.ctx.createAnalyser()
+        sound[bus].connect(meter)
+        const samples = new Float32Array(meter.fftSize)
+        return () => {
+          meter.getFloatTimeDomainData(samples)
+          return samples.reduce((peak, n) => Math.max(peak, Math.abs(n)), 0)
+        }
+      }))
+      const [music, drive, main] = meters.map((read) => read())
+      if (expected === 'silent') return main < 0.0001 && sound.main.gain.value < 0.001
+      if (expected === 'effects') return music < 0.0001 && sound.main.gain.value > 0.1 && sound.music.gain.value < 0.001
+      return main > 0.001 && (expected === 'drive'
+        ? drive > 0.001 && music < 0.0001
+        : music > 0.001 && drive < 0.0001)
+    }, expected, { timeout: 10000 })
+  }
   const noGPU = process.argv.includes('nogpu')
   if (noGPU) await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
   await page.goto(
@@ -61,6 +83,14 @@ try {
   console.log(backend, 'menu')
   assert.equal(backend, gpu && !noGPU ? 'WebGPU' : 'WebGL2')
   await snap('menu')
+  if (process.argv.includes('suite')) {
+    if (await page.locator('[data-act=listen]').isVisible()) await click('listen')
+    await checkSound('music')
+    await click('mute')
+    await checkSound('silent')
+    await click('mute')
+    await checkSound('music')
+  }
   assert(
     await page.evaluate(
       () =>
@@ -223,6 +253,7 @@ try {
     await snap('cab')
   }
   if (process.argv.includes('suite')) {
+    await checkSound('drive')
     for (let i = 1; i <= 5; i++) {
       await key('c')
       await render()
@@ -231,18 +262,21 @@ try {
     }
     await key('j')
     await mode('tour')
+    await checkSound('music')
     await render()
     await snap('tour')
     await key('j')
     await mode('drive')
     await key('m')
     await mode('map')
+    await checkSound('music')
     await page.locator('#world').click({ position: { x: 80, y: 150 } })
     assert(await page.evaluate(() => !!paglaDriver.waypoint))
     await snap('map')
     await key('Escape')
     await key('g')
     await mode('garage')
+    await checkSound('music')
     await page.locator('.swatch').nth(1).click()
     await click('upgrade')
     await snap('garage')
@@ -250,6 +284,7 @@ try {
       await page.locator('[data-act=preview]').last().click()
       await render()
       assert.equal(await page.evaluate(() => paglaDriver.preview), i % 5)
+      await checkSound('music')
     }
     await key('g')
     await mode('drive')
@@ -262,9 +297,16 @@ try {
     assert.equal(await page.evaluate(() => paglaDriver.opt.cam), 1)
     await key('Escape')
     await mode('pause')
+    await checkSound('music')
     await click('settings')
     await mode('settings')
     await snap('settings')
+    const music = page.getByRole('slider', { name: 'Menu music' })
+    await music.fill('0')
+    await checkSound('effects')
+    await music.fill('0.52')
+    await checkSound('music')
+    console.log('Menu music, driving audio, mute and independent volume checked')
     const set = (id, val) => page.locator('select[name=' + id + ']').selectOption(String(val))
     await set('quality', 0)
     await set('resolution', 720)
@@ -280,7 +322,12 @@ try {
     await page.locator('[name=reflections]').check()
     await set('quality', 2)
     await render()
-    assert(await page.evaluate(() => !!paglaDriver.fx.post && !paglaDriver.fx.failed && paglaDriver.fx.sun.castShadow))
+    assert.deepEqual(await page.evaluate(() => ({
+      quality: paglaDriver.opt.quality,
+      post: !!paglaDriver.fx.post,
+      failed: !!paglaDriver.fx.failed,
+      shadows: paglaDriver.fx.sun.castShadow,
+    })), { quality: 2, post: true, failed: false, shadows: true })
     for (const w of [1, 2, 3, 4, 5, 0]) {
       await set('weather', w)
       await render()
@@ -324,6 +371,7 @@ try {
     await snap('events')
     await click('race')
     await mode('drive')
+    await checkSound('drive')
     await render()
     await snap('race')
     await page.waitForFunction(() => paglaDriver.race?.time > 0)
@@ -346,6 +394,7 @@ try {
       }
     })
     await mode('results')
+    await checkSound('music')
     await snap('results')
     assert(await page.evaluate(() => paglaDriver.race.won && paglaDriver.player.credits === 2450))
     await click('race')
@@ -363,6 +412,7 @@ try {
           paglaDriver.player.colors[0] === '#29c8fa' &&
           paglaDriver.player.wins[0] === 0 &&
           paglaDriver.player.level[0] === 1 &&
+          paglaDriver.opt.music === 0.52 &&
           paglaDriver.opt.keys.camera === 'KeyV',
       ),
     )

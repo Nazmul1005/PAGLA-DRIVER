@@ -16,6 +16,7 @@ The entry point is `src/main.js`. The browser creates a single Three.js scene, c
 | `src/world/Life.js`, `Sky.js` | Left-hand traffic, buses, rickshaws, crowds, birds, Dhaka metro, lighting cycle, storms and spray |
 | `src/gameplay/` | Event routes, rival pace, checkpoints, scoring, visible gates, garage data and save validation |
 | `src/audio/Audio.js` | Procedural engine, tires, shift, impacts, wind, local ambience, rain, thunder, menu and countdown voices |
+| `src/audio/MenuMusic.js` | Original stereo menu score with electric keys, plucked melody, bass and percussion |
 | `src/ui/` | HTML interface, CSS, HUD and two canvas maps with road snapping and route hints |
 
 ### Timing and dynamics
@@ -38,12 +39,15 @@ The game samples intervals over roughly 60 frames and adjusts rendering scale be
 
 Audio uses oscillators, filtered noise, gain envelopes, compression and an echo loop. Crankshaft harmonics depend on RPM, cylinder count and load. Cabin filtering changes in cockpit view. Rail and river sounds pan according to heading and distance. Sound output can be unavailable if the browser blocks Web Audio.
 
+The game renders 32 bars of music at 100 BPM into one 24 kHz stereo buffer at startup. The final notes and echoes wrap into the first bar. A single looping source keeps time through menu changes, with separate gains for music and driving sounds under the master volume. Driving mode fades out the music even at a standstill. Hiding the tab suspends the shared audio context.
+
 ## Verification
 
 - The extended test run passed 73 tests, including steering, braking, traffic queues, rear impacts and chase camera clearance. The geometry checks use real city and road generators with canvas painting stubbed. They cover 6,720 road links, 2,696 ground lots, 10,592 high-speed perimeter and water impacts, bridge posts, ramp access, tree separation, utility wires and pedestrian paths.
 - The full driving sweep ran all 960 combinations of division, event, car and upgrade level with analog and digital controls on dry and saturated roads. The scripted driver used recovery 287 times after getting stuck. All 3,840 starts reached a result. It won 3,676 runs and had at least one win for every combination. The starter-car tests separately require clean wins without recovery in Dhaka.
 - Offline Chromium passed both WebGPU and WebGL2 checks at 1280 × 720. They cover driving inputs, cameras, the city tour, maps, purchases, weather, race results and saved state. The results check moves directly to gates. A separate real-time keyboard run won Dhaka Sprint in 38.02 seconds with zero impacts and averaged 58 frames per second. Performance varies with hardware, browser and scene complexity.
 - Each graphics backend reported 23 textures before travel and after 8 and 16 division changes. Each test profile earned exactly ৳36,400 for its 56 discoveries and returned to its saved stops. Device-loss simulation switched WebGPU to WebGL2 and resumed driving.
-- A separate Chromium check exercised 215 individual values across all 11 settings and reassigned all 14 bindings. It also drove down the parking ramp and verified damage and repair at an elevated boundary.
+- A separate Chromium check exercised 215 individual values across the original 11 settings and reassigned all 14 bindings. It also drove down the parking ramp and verified damage and repair at an elevated boundary.
+- The music checks cover loop continuity, clipping, saved levels and actual Web Audio output. Chromium samples the music, driving and master channels in menus, during car previews, in free roam, during races and at results.
 
 Gamepad input was simulated. Physical controllers, speaker output and browsers outside Chromium remain unverified. The traffic and scenery checks sample positions and timing. They cannot rule out every possible collision or visual overlap.
