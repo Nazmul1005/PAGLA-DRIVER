@@ -246,7 +246,7 @@ export class Interface {
         body =
           title('Credits') +
           '<p>PAGLA DRIVER takes you across all eight divisions of Bangladesh. Each city is a fictional course inspired by local streets, rivers and landmarks.</p>' +
-          row('Design and development', 'Codex') +
+          row('Design and development', 'Nazmul') +
           row('Menu music', 'Buriganga Nights') +
           row('Rendering', 'Three.js') +
           row('Typography', 'Orbitron · Barlow · Noto Sans Bengali') +
