@@ -99,8 +99,11 @@ try {
       const video = document.querySelector('video')
       // Chromium may retain the last URL in currentSrc after releasing the resource.
       return (
-        video.paused && video.networkState === video.NETWORK_EMPTY && video.readyState === video.HAVE_NOTHING &&
-        !video.hasAttribute('src') && !video.hasAttribute('poster')
+        video.paused &&
+        video.networkState === video.NETWORK_EMPTY &&
+        video.readyState === video.HAVE_NOTHING &&
+        !video.hasAttribute('src') &&
+        !video.hasAttribute('poster')
       )
     })
     assert.ok(await page.locator('dialog').isHidden())
@@ -156,6 +159,28 @@ try {
           if (i % 2 === (viewport.width < 700 ? 0 : 1)) await checkClip(link, city)
         }
         const photo = panels.nth(i).locator('img')
+        if (selector === '.cars') {
+          const name = await panels.nth(i).locator('h3').textContent()
+          for (const angle of ['front', 'side', 'rear']) {
+            const button = page.locator('[data-angle="' + angle + '"]')
+            // Selecting another car retains the previous camera position.
+            if (i && angle === 'front') assert.equal(await photo.getAttribute('alt'), name + ', rear view')
+            await button.click()
+            assert.equal(await button.getAttribute('aria-pressed'), 'true')
+            const suffix = angle === 'front' ? '' : '-' + angle
+            const src = new URL(await photo.getAttribute('src'), url)
+            assert.equal(src.pathname, mediaPath('car-' + i + suffix + '.webp'))
+            assert.match(src.searchParams.get('v'), /^[a-f0-9]{12}$/)
+            assert.equal(await photo.getAttribute('alt'), name + ', ' + angle + ' view')
+            assert.equal(
+              await photo.evaluate(async (img) => {
+                await img.decode()
+                return img.naturalWidth
+              }),
+              1100,
+            )
+          }
+        }
         if (await photo.count()) {
           const frame = await panels.nth(i).boundingBox()
           const shot = await photo.boundingBox()

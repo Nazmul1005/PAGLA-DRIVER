@@ -63,7 +63,12 @@ The map faces north. The radar turns with the car. Follow the cyan line and comp
 
 ## Garage
 
-The five cars take their names from rivers in Bangladesh. Win races and discover landmarks to earn in-game taka (৳).
+[Compare all five cars in the showroom](https://nazmul1005.github.io/PAGLA-DRIVER/#garage). Pick **Front**, **Side** or **Rear** and switch cars to keep the same camera angle. Each car takes its name from a river in Bangladesh.
+
+| Padma S1 | Surma R | Teesta X |
+| --- | --- | --- |
+| [![Pearl Padma S1 with split grille and Y-spoke wheels](site/media/car-0.webp)](site/media/car-0.webp) | [![Red Surma R in profile, showing its swept intake](site/media/car-2-side.webp)](site/media/car-2-side.webp) | [![Mint and graphite Teesta X with a continuous red tail light](site/media/car-4-rear.webp)](site/media/car-4-rear.webp) |
+| A long hood and a curved roof over two seats. | A low nose and side ducts ahead of the rear wheels. | A dark rear quarter with four central exhaust tips. |
 
 | Behind the wheel | In the garage |
 | --- | --- |
@@ -75,12 +80,14 @@ The five cars take their names from rivers in Bangladesh. Win races and discover
 | Car | Class and stock limit | Price | How to drive it |
 | --- | --- | ---: | --- |
 | <img width="172" src="docs/showcase/padma-s1.jpg" alt="Pearl Padma S1"><br>**Padma S1** | Street · 268 km/h | Included | Learn the braking points with short steering taps. |
-| <img width="172" src="docs/showcase/meghna-gt.jpg" alt="Red Meghna GT"><br>**Meghna GT** | Drift · 281 km/h | ৳3,200 | Tap the handbrake and countersteer as the rear steps out. |
-| <img width="172" src="docs/showcase/surma-r.jpg" alt="Blue Surma R"><br>**Surma R** | Sport · 296 km/h | ৳5,400 | Brake in a straight line and carry speed through the apex. |
-| <img width="172" src="docs/showcase/jamuna-v8.jpg" alt="Orange Jamuna V8"><br>**Jamuna V8** | Muscle · 319 km/h | ৳7,500 | Straighten the wheel before applying full throttle. |
-| <img width="172" src="docs/showcase/teesta-x.jpg" alt="Mint Teesta X"><br>**Teesta X** | Hyper · 354 km/h | ৳11,400 | Use small inputs on long, fast straights. |
+| <img width="172" src="docs/showcase/meghna-gt.jpg" alt="Blue Meghna GT with a high rear wing"><br>**Meghna GT** | Drift · 281 km/h | ৳3,200 | Tap the handbrake and countersteer as the rear steps out. |
+| <img width="172" src="docs/showcase/surma-r.jpg" alt="Red Surma R"><br>**Surma R** | Sport · 296 km/h | ৳5,400 | Brake in a straight line and carry speed through the apex. |
+| <img width="172" src="docs/showcase/jamuna-v8.jpg" alt="Orange Jamuna V8 with twin racing stripes"><br>**Jamuna V8** | Muscle · 319 km/h | ৳7,500 | Straighten the wheel before applying full throttle. |
+| <img width="172" src="docs/showcase/teesta-x.jpg" alt="Mint and graphite Teesta X"><br>**Teesta X** | Hyper · 354 km/h | ৳11,400 | Use small inputs on long, fast straights. |
 
-Paint changes are free for owned vehicles. Each car has three upgrade stages costing ৳850, ৳1,700 and ৳2,550. Each adds 9 km/h to the speed limit, 0.7 m/s² to nominal acceleration, 0.045 g to grip and 0.5 m/s² to nominal braking. Slopes, grip, drag and available road length affect the speed achieved.
+Paint changes are free for owned vehicles. The Meghna GT now starts in blue and the Surma R in red. Existing saves keep their paint. Choose **Original paint** to bring back the earlier pink Meghna or blue Surma.
+
+Each car has three upgrade stages costing ৳850, ৳1,700 and ৳2,550. Each adds 9 km/h to the speed limit, 0.7 m/s² to nominal acceleration, 0.045 g to grip and 0.5 m/s² to nominal braking. Slopes, grip, drag and available road length affect the speed achieved.
 
 ## Race calendar
 
@@ -160,7 +167,7 @@ node scripts/check.mjs gpu scenes
 
 After visual changes, run `npm run showcase` to rebuild the game and record the reel, eight division videos, posters, gallery, car photos and README animation. Recording needs Playwright Chromium with graphics acceleration, FFmpeg with libx264, and the WebP tools `cwebp` and `img2webp`. The script uses a fresh offline profile. It saves intermediate frames in `artifacts/showcase-frames/` and records the game checksum in `site/capture.sha256`. Use `node scripts/showcase.mjs --preview` for sample frames or `node scripts/showcase.mjs --encode` to re-encode an existing capture of the same build.
 
-Run `npm run site` after building the game to generate `artifacts/pages/`. The page uses local fonts, in-game captures, and the same car, event and city data as the game. Run `node scripts/check-site.mjs` after installing Chromium to test the mobile and desktop layouts, selections, all nine videos, gallery, download and game launch. The local preview closes when the check finishes.
+Run `npm run site` after building the game to generate `artifacts/pages/`. The page uses local fonts, in-game captures, and the same car, event and city data as the game. Run `node scripts/check-site.mjs` after installing Chromium to test the mobile and desktop layouts, selections, all fifteen car views, nine videos, the gallery, download and game launch. The local preview closes when the check finishes.
 
 Publish the contents of `artifacts/pages/` at the root of `gh-pages`, including `.nojekyll`. The showcase is `index.html`. Play and Download use the same standalone `PAGLA-DRIVER.html`. Verify the deployed version with `node scripts/check-site.mjs https://nazmul1005.github.io/PAGLA-DRIVER/`.
 

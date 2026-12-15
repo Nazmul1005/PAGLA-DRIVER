@@ -74,8 +74,15 @@
   </div>
  </section>
  <section class="wrap chapter" id="garage">
-  <h2>Garage</h2>
-  <p>Win races and earn taka to unlock cars. Press <kbd>G</kbd> in free roam to change paint for free or buy up to three performance upgrades per car.</p>
+  <div class="garage-title">
+   <h2>Garage</h2>
+   <div class="angles" role="group" aria-label="Camera angle">
+    <button data-angle="front" aria-pressed="true">Front</button>
+    <button data-angle="side" aria-pressed="false">Side</button>
+    <button data-angle="rear" aria-pressed="false">Rear</button>
+   </div>
+  </div>
+  <p>Pick an angle to compare all five cars. Press <kbd>G</kbd> in free roam to rotate the models, change paint or spend race winnings on upgrades.</p>
   <div class="picker cars">
    <div class="choices" role="group" aria-label="Compare cars">{{carChoices}}</div>
    <div aria-live="polite">{{cars}}</div>

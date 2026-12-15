@@ -162,6 +162,10 @@ async function record() {
         [i, car.color],
       )
       await still('car-' + i)
+      await page.evaluate(() => point([4.2, 1.12, 80], [-4, 0.70, 80], 21.6))
+      await still('car-' + i + '-side')
+      await page.evaluate(() => point([-9.32, 1.57, 85.3], [-4, 0.73, 80.24], 24))
+      await still('car-' + i + '-rear')
     }
     await page.setViewportSize(viewport)
     await page.evaluate(() => {
@@ -414,6 +418,10 @@ function publishMedia() {
     const name = 'car-' + i,
       src = out + name + '.jpg'
     webp(src, name, 1100, 550)
+    for (const view of ['side', 'rear']) {
+      const angle = name + '-' + view
+      webp(out + angle + '.jpg', angle, 1100, 550)
+    }
     jpeg(src, car.name.toLowerCase().replaceAll(' ', '-'), 512)
   }
   for (const name of ['garage', 'ring', 'city', 'cabin']) webp(frame(name, 32), name, 1280, 720)

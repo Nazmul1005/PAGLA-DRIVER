@@ -76,7 +76,19 @@ const menu = (rows) =>
 const title = (name, tag = 'PAGLA DRIVER') => '<small>' + tag + '</small><h2>' + name + '</h2>'
 const logo = '<div class="brand" role="heading" aria-level="1"><b>PAGLA</b> <b>DRIVER</b><div>BANGLADESH<span lang="bn">পাগলা ড্রাইভার</span></div></div>'
 const balance = (p) => '<span class="balance"><strong>৳</strong>' + fmt(p.credits) + '</span>'
-const paint = ['#e1edff', '#29c8fa', '#ff2156', '#ec7327', '#ffee53', '#8c46fa', '#23e69c', '#171728']
+const paint = [
+  ['#e1edff', 'Pearl'], ['#29c8fa', 'Azure'], ['#ed1829', 'Rosso'], ['#ff2156', 'Cherry'],
+  ['#ec7327', 'Amber'], ['#ffee53', 'Lemon'], ['#8c46fa', 'Violet'], ['#23e69c', 'Jade'], ['#171728', 'Carbon'],
+]
+// Keep both launch finishes available after repainting a saved car.
+const originalPaint = { 1: '#fa2956', 2: '#32c8ff' }
+function swatches(index, stock, current) {
+  const options = paint.slice()
+  if (!options.some(([value]) => value === stock)) options.push([stock, 'Factory paint'])
+  if (originalPaint[index]) options.push([originalPaint[index], 'Original paint'])
+  if (!options.some(([value]) => value === current)) options.push([current, 'Saved paint'])
+  return options
+}
 const row = (a, b) => '<div class="row"><span>' + a + '</span>' + b + '</div>'
 const stat = (a, b, level) =>
   row(a, '<div class="scale"><em style="width:' + Math.round(100 * level) + '%"></em></div><b>' + b + '</b>')
@@ -282,14 +294,14 @@ export class Interface {
           stat('Grip', c.grip.toFixed(2) + ' g', c.grip / 1.7) +
           stat('Braking', c.braking.toFixed(1) + ' m/s²', c.braking / 17) +
           '<h4>Body paint</h4><div class="colors">' +
-          paint
-            .map((hex, j) =>
+          swatches(i, c.color, p.colors[i])
+            .map(([hex, name]) =>
               button(
                 'paint',
                 '<span style="background:' +
                   hex +
                   '" title="' +
-                  ['Pearl', 'Azure', 'Cherry', 'Amber', 'Lemon', 'Violet', 'Jade', 'Carbon'][j] +
+                  name +
                   '"></span>',
                 hex,
                 p.colors[i] === hex ? 'swatch active' : 'swatch',

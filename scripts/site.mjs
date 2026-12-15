@@ -58,7 +58,7 @@ const data = {
   cars: render(
     cars,
     (c, i) => `<article ${i ? 'hidden' : ''}>
-   <img width="1100" height="550" src="media/car-${i}.webp" alt="${c.name} in its stock paint" loading="lazy">
+   <img width="1100" height="550" data-front="media/car-${i}.webp" data-side="media/car-${i}-side.webp" data-rear="media/car-${i}-rear.webp" src="media/car-${i}.webp" alt="${c.name}, front view" loading="lazy">
    <div class="specs"><span>${c.type} · ${c.cost ? taka(c.cost) : 'Included'}</span><h3>${c.name}</h3>
    <dl>${render(
      [
