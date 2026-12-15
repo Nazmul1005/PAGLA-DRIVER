@@ -612,6 +612,46 @@ kbd {
 .places figcaption strong {
   font-size: 28px;
 }
+.garage-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.garage-title h2 {
+  margin: 0;
+}
+.angles {
+  display: flex;
+  gap: 3px;
+  background: #101927;
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 8px;
+}
+.angles button {
+  min-height: 42px;
+  min-width: clamp(56px, 6vw, 88px);
+  padding: 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+  border-radius: 5px;
+  color: var(--sub);
+}
+.angles button[aria-pressed='true'] {
+  background: var(--mint);
+  color: #061c23;
+}
+@media (max-width: 374px) {
+  .angles {
+    flex: 1 0 100%;
+  }
+  .angles button {
+    flex: 1;
+  }
+}
 .cars button {
   flex: 1;
 }
@@ -741,7 +781,7 @@ details a {
 .finish {
   background:
     linear-gradient(90deg, #081226f5, #080d1666),
-    url(media/city.webp?v=d3380e57ccd8) center 51% / cover;
+    url(media/city.webp?v=ec4f197fc1c0) center 51% / cover;
   margin-top: 52px;
 }
 .finish .wrap {
@@ -819,6 +859,7 @@ video {
   nav a:hover,
   .repo:hover,
   footer a:hover,
+  .angles button[aria-pressed='false']:hover,
   dialog button:hover,
   summary:hover {
     color: var(--mint);

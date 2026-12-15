@@ -50,6 +50,20 @@ for (const picker of document.querySelectorAll('.picker')) {
   })
 }
 
+// Keep the same camera angle when comparing models. Hidden images load lazily.
+const angles = document.querySelectorAll('[data-angle]')
+for (const control of angles) {
+  control.onclick = () => {
+    const view = control.dataset.angle
+    for (const button of angles) button.setAttribute('aria-pressed', String(button === control))
+    for (const photo of document.querySelectorAll('.cars [data-front]')) {
+      const model = photo.closest('article').querySelector('h3').textContent
+      photo.alt = model + ', ' + view + ' view'
+      photo.src = photo.dataset[view]
+    }
+  }
+}
+
 const dialog = document.querySelector('dialog')
 const shots = [...document.querySelectorAll('[data-shot]')]
 const title = dialog.querySelector('#mediaTitle')
