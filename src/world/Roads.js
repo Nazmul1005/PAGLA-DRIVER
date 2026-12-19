@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import { attribute, bumpMap, float, normalView, positionViewDirection, positionWorld, reflector, screenUV, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
-import { height, district } from './Layout.js'
+import { height, district, rural, roadHalf, streetElevated, countryLane } from './Layout.js'
 import { city, streetOpen } from './Bangladesh.js'
 export function canvasMap(w, h, draw) {
   const c = document.createElement('canvas')
@@ -153,6 +153,68 @@ function asphalt(ctx, w, h) {
   }
   ctx.putImageData(img, 0, 0)
 }
+// The rural lane. Dry earth worn to dust in the middle, with damp ruts at
+// the verges, loose gravel and the odd stone showing through.
+function dirtTrack(ctx, w, h) {
+  let seed = 8841
+  const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const rect = (x, y, a, b, c) => {
+    ctx.fillStyle = c
+    ctx.fillRect(x, y, a, b)
+  }
+  // The base earth, lighter where the sun has dried it.
+  rect(0, 0, w, h, '#9c8663')
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * w,
+      y = rand() * h,
+      r = 20 + rand() * 130
+    ctx.globalAlpha = 0.06 + rand() * 0.1
+    ctx.fillStyle = rand() > 0.5 ? '#c2ab84' : '#7b684a'
+    ctx.beginPath()
+    ctx.ellipse(x, y, r, r * (0.5 + rand()), rand() * 3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+  // Two darker ruts where the cart wheels run, worn into the surface.
+  for (const lane of [w * 0.32, w * 0.68]) {
+    const g = ctx.createLinearGradient(lane - 40, 0, lane + 40, 0)
+    g.addColorStop(0, '#5f4f3500')
+    g.addColorStop(0.5, '#5f4f3560')
+    g.addColorStop(1, '#5f4f3500')
+    ctx.fillStyle = g
+    ctx.fillRect(lane - 40, 0, 80, h)
+  }
+  // Loose stones and gravel scattered over the track.
+  for (let i = 0; i < 5200; i++) {
+    const x = rand() * w,
+      y = rand() * h,
+      s = 0.6 + rand() * 2.6
+    ctx.globalAlpha = 0.3 + rand() * 0.5
+    ctx.fillStyle = rand() > 0.62 ? '#cbb894' : rand() > 0.3 ? '#7d6a4c' : '#5b4d38'
+    ctx.fillRect(x, y, s, s)
+  }
+  ctx.globalAlpha = 1
+  // Puddle scars left by the last rain, darker in the hollows.
+  for (let i = 0; i < 26; i++) {
+    const x = rand() * w,
+      y = rand() * h
+    ctx.globalAlpha = 0.16 + rand() * 0.16
+    ctx.fillStyle = '#4d4130'
+    ctx.beginPath()
+    ctx.ellipse(x, y, 18 + rand() * 60, 8 + rand() * 24, rand() * 3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+  // Dry straw and husks blown along the verge.
+  for (let i = 0; i < 340; i++) {
+    const x = rand() * w,
+      y = rand() * h
+    ctx.globalAlpha = 0.2 + rand() * 0.3
+    ctx.fillStyle = '#cbb07a'
+    ctx.fillRect(x, y, 3 + rand() * 12, 1)
+  }
+  ctx.globalAlpha = 1
+}
 function ripples(c, w, h) {
   c.fillStyle = '#888'
   c.fillRect(0, 0, w, h)
@@ -215,10 +277,14 @@ function streetLight(strip, night, tunnel) {
 export class Roads {
   constructor(scene, solid) {
     const road = canvasMap(2048, 1024, asphalt),
+      track = canvasMap(1024, 1024, dirtTrack),
       grit = canvasMap(512, 512, surfaceNoise)
     grit.colorSpace = T.NoColorSpace
     this.dry = new T.MeshStandardNodeMaterial({ map: road })
     this.wet = new T.MeshStandardNodeMaterial({ map: road })
+    // The rural lanes are dirt, not asphalt. They share the noise and the
+    // wet response of the city streets but carry their own worn surface.
+    this.track = new T.MeshStandardNodeMaterial({ map: track })
     this.amount = uniform(0)
     this.night = uniform(0)
     const mirror = reflector({ resolutionScale: 0.46, bounces: false })
@@ -247,6 +313,13 @@ export class Roads {
       material.emissiveNode = spill
       material.normalNode = bumpMap(relief, float(0.42))
     }
+    // The dirt lane takes the same wet response and the same relief, but it
+    // wears the earth rather than the bitumen.
+    const earth = texture(track, positionWorld.xz.div(12)).rgb
+    this.track.colorNode = earth.mul(coarse.r.mul(0.34).add(0.83)).mul(film.mul(-0.4).add(1))
+    this.track.roughnessNode = fine.b.mul(0.14).add(0.84).sub(film.mul(0.46))
+    this.track.emissiveNode = vec3(0, 0, 0)
+    this.track.normalNode = bumpMap(relief, float(0.66))
     // Reflections build up toward grazing angles and break up in rough patches.
     const grazing = normalView.dot(positionViewDirection).saturate().oneMinus().pow2()
     const strength = film.mul(grazing.mul(0.48).add(0.11))
@@ -330,14 +403,71 @@ export class Roads {
           uv = [],
           strip = [],
           idx = []
+        // The rural ribbons are baked into their own buffer so the dirt lane
+        // can carry its own surface.
+        const tp = [],
+          tuv = [],
+          tstrip = [],
+          tidx = []
         for (let x = a; x < a + 640 && x <= 1600; x += 160)
           for (let z = b; z < b + 640 && z <= 1600; z += 160) {
-            const corner = p.length / 3,
+            // The crossing is as wide as the lanes that meet there, so a
+            // country crossroads is no bigger than the tracks that feed it.
+            const junction = roadHalf(x + 80, z + 80),
+              country = rural(x + 80, z + 80)
+            const P = country ? tp : p,
+              U = country ? tuv : uv,
+              S = country ? tstrip : strip,
+              I = country ? tidx : idx
+            // A crossing in the country only exists where the lanes that
+            // feed it were laid.
+            const crossing = !(country && !countryLane(x, z + 80) && !countryLane(z, x + 80))
+            const corner = P.length / 3,
               y = height(x, z)
-            p.push(x - 16, y, z - 16, x - 16, y, z + 16, x + 16, y, z + 16, x + 16, y, z - 16)
-            uv.push(0.5, 0, 0.5, 1, 1, 1, 1, 0)
-            strip.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-            idx.push(corner, corner + 1, corner + 2, corner, corner + 2, corner + 3)
+            // The crossing follows the ground. On a graded approach the flat
+            // square would leave a step, so the corners and the centre are
+            // sampled from the height field and the square is fanned between
+            // them.
+            const h0 = height(x - junction, z - junction),
+              h1 = height(x - junction, z + junction),
+              h2 = height(x + junction, z + junction),
+              h3 = height(x + junction, z - junction)
+            P.push(
+              x - junction,
+              h0,
+              z - junction,
+              x - junction,
+              h1,
+              z + junction,
+              x + junction,
+              h2,
+              z + junction,
+              x + junction,
+              h3,
+              z - junction,
+              x,
+              y,
+              z,
+            )
+            U.push(0.5, 0, 0.5, 1, 1, 1, 1, 0, 0.5, 0.5)
+            S.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+            I.push(
+              corner,
+              corner + 1,
+              corner + 2,
+              corner,
+              corner + 2,
+              corner + 3,
+              corner,
+              corner + 4,
+              corner + 1,
+              corner,
+              corner + 3,
+              corner + 4,
+              corner + 2,
+              corner + 4,
+              corner + 1,
+            )
             if (y > 0 || z >= 1120) box(terrain, x, (y - 1.55) / 2, z, 32, y + 1.5, 32, 0x19273e)
             // Cap outer intersections at deck level. The adjacent ribbons fill the gaps.
             if (Math.abs(x) === 1600) wall(Math.sign(x) * 1615, z, 2, 32, 1.1, y)
@@ -390,36 +520,87 @@ export class Roads {
                   128,
                   [0x645f56, 0x625e56, 0x4b5c2c, 0x8e785e, 0x706956][k],
                 )
+              // The country lane is far narrower than the city street, so the
+              // verges beside it need ground of their own. The block fills
+              // the whole square, leaving no gap for the sea to show through.
+              if (rural(x + 80, z + 80))
+                box(turf, x + 80, -0.4, z + 80, 160, 0.5, 160, 0x4b5c2c)
             }
             for (const alongX of [0, 1]) {
               if (!streetOpen(x, z, alongX)) continue
               const X = (u, v) => x + (alongX ? u : v),
                 Z = (u, v) => z + (alongX ? v : u)
+              // The countryside is not a city grid. A country lane is only
+              // laid where it serves a settlement or carries a through
+              // route, so the fields between are left unbroken.
+              // The coast is the exception. The sea is the whole southern
+              // half of the map, so the streets that cross it still carry
+              // their barrier even where the lane itself is not laid. That
+              // barrier is what keeps the car on the land.
+              const coastal = (alongX ? z : x) >= 1120
+              const laid = !rural(x + (alongX ? 80 : 0), z + (alongX ? 0 : 80)) ||
+                countryLane(alongX ? x : z, alongX ? z + 80 : x + 80)
               const tunnel = !alongX && x === 0 && z === 960
               const centerSide = !alongX && x === 0 && z === 160 ? 1 : -1
-              const n =
-                height(X(80, 0), Z(80, 0)) !== height(x, z) || height(x, z) !== height(X(160, 0), Z(160, 0))
-                  ? 16
-                  : 1
-              for (let j = 0; j <= n; j++) {
+              // The street furniture belongs to the city. A street that runs
+              // out into the countryside loses its crossings and its lamps.
+              const urban = !rural(X(80, 0), Z(80, 0))
+              // The road grades across a block, so the span is cut into short
+              // pieces. The whole span is sampled, because the grade can
+              // change in the middle of a block without changing at its ends.
+              let n = 1
+              for (let s = 0; s <= 8; s++) {
+                const u = (s * 160) / 8
+                if (height(X(u, 0), Z(u, 0)) !== height(x, z)) {
+                  n = 32
+                  break
+                }
+              }
+              // A street that stands above the ground carries a barrier and
+              // a rail, so its lamps stand outside them.
+              let raised = false
+              for (let s = 0; s <= 8; s++) {
+                const u = (s * 160) / 8
+                if (height(X(u, 0), Z(u, 0)) > 0.5) {
+                  raised = true
+                  break
+                }
+              }
+              for (let j = 0; j <= n && laid; j++) {
                 const u = 16 + (j * 128) / n,
                   k = p.length / 3
-                for (const v of [-16, 16]) {
+                // The ribbon narrows to a country lane once it leaves the
+                // built-up area, so the rural belts read as cart tracks.
+                const half = roadHalf(x + (alongX ? u : 0), z + (alongX ? 0 : u))
+                const country = rural(x + (alongX ? u : 0), z + (alongX ? 0 : u))
+                const P = country ? tp : p,
+                  U = country ? tuv : uv,
+                  S = country ? tstrip : strip,
+                  I = country ? tidx : idx,
+                  base = P.length / 3
+                for (const v of [-half, half]) {
                   const xx = X(u, v),
                     zz = Z(u, v)
-                  p.push(xx, height(xx, zz), zz)
-                  uv.push(v / 64 + 0.25, u / 32)
-                  strip.push(v, u, tunnel ? 0 : centerSide * 8.6)
+                  P.push(xx, height(xx, zz), zz)
+                  // The city lane samples the whole carriageway across the
+                  // texture. The country lane takes only the worn centre.
+                  U.push(v / (country ? 11 : 64) + 0.25, u / 32)
+                  S.push(v, u, tunnel ? 0 : centerSide * 8.6)
                 }
                 if (j)
-                  idx.push(
-                    ...(alongX ? [k - 2, k - 1, k, k, k - 1, k + 1] : [k - 2, k, k - 1, k, k + 1, k - 1]),
+                  I.push(
+                    ...(alongX
+                      ? [base - 2, base - 1, base, base, base - 1, base + 1]
+                      : [base - 2, base, base - 1, base, base + 1, base - 1]),
                   )
               }
               const put = (l, u, v, y, w, h, d, c) =>
                 box(l, X(u, v), height(X(u, v), Z(u, v)) + y, Z(u, v), alongX ? d : w, h, alongX ? w : d, c)
               const line = alongX ? z : x,
-                high = Math.abs(line) === 640,
+                // The ring road carries a viaduct and a guardrail where it
+                // runs through the built-up area. Once it reaches the
+                // countryside it is a plain lane again.
+                high = streetElevated(line, alongX),
                 sea = Z(80, 0) >= 1120
               if (high || sea || n > 1 || Math.abs(line) === 1600) {
                 // Every graded approach gets retaining walls and continuous guardrails.
@@ -431,16 +612,23 @@ export class Roads {
                   const y0 = height(X(start, 0), Z(start, 0)),
                     y1 = height(X(end, 0), Z(end, 0))
                   const base = Math.min(y0, y1)
-                  box(
-                    steel,
-                    X(start + length / 2, 0),
-                    (base - 1.55) / 2,
-                    Z(start + length / 2, 0),
-                    alongX ? length : 32,
-                    base + 1.5,
-                    alongX ? 32 : length,
-                    0x19273e,
-                  )
+                  const mid = X(start + length / 2, 0),
+                    midZ = Z(start + length / 2, 0)
+                  // The viaduct belongs to the city. Where the ring road
+                  // reaches the countryside the lane runs on the ground with
+                  // nothing over it.
+                  const overCountry = high && rural(mid, midZ)
+                  if (!overCountry)
+                    box(
+                      steel,
+                      X(start + length / 2, 0),
+                      (base - 1.55) / 2,
+                      Z(start + length / 2, 0),
+                      alongX ? length : 32,
+                      base + 1.5,
+                      alongX ? 32 : length,
+                      0x19273e,
+                    )
                   const a = (sea || y0 > 0) && i === 0 ? 14 : start,
                     b = (sea || y1 > 0) && i === n - 1 ? 146 : end
                   for (const s of [-1, 1]) {
@@ -452,6 +640,9 @@ export class Roads {
                     }
                     if (!high && !sea && n === 1) continue
                     if (alongX && z === 1120 && s < 0 && n === 1) continue
+                    // A lane that runs on the ground has nothing to guard
+                    // against, so it carries no rail either.
+                    if (!sea && y0 < 0.5 && y1 < 0.5) continue
                     // The raised deck extends beyond its rail. Stop cars coming from the lot
                     // before their one-meter grade probes reach the vertical face.
                     if (y0 > 0 || y1 > 0) {
@@ -470,23 +661,32 @@ export class Roads {
                   }
                 }
               }
-              if (Math.abs(x) < 801 && Math.abs(z) < 801 && !high) {
+              // Crosswalks belong to the city. The rural lanes have none.
+              if (Math.abs(x) < 801 && Math.abs(z) < 801 && !high && urban) {
                 for (const u of [13, 147])
                   for (let v = -9; v <= 9; v += 1.5) put(mark, u, v, 0.009, 0.7, 0.016, 3.6, 0xc4ccd9)
               }
               // The tunnel has its own ceiling lights. Keep the garage approach clear.
               if (tunnel) continue
+              // Street lighting stops at the edge of the built-up area. The
+              // rural lanes are lit by the village lamps instead.
+              if (!rural(X(80, 0), Z(80, 0))) continue
               for (let j = 0; j < 3; j++) {
                 const u = 33 + j * 47,
                   side = j === 1 ? centerSide : 1,
-                  v = side * 12
+                  // On a raised deck the pavement runs between the traffic
+                  // and the barrier, so the lamp column stands outside the
+                  // rail and reaches back over it. On a street at ground
+                  // level it stands on the kerb.
+                  v = side * (raised ? 15.4 : 12),
+                  arm = v - side * 4.9
                 solid(X(u, v), Z(u, v), 0.17, 0.17, height(X(u, v), Z(u, v)) + 7.5)
                 put(steel, u, v, 3.75, 0.15, 7.5, 0.15, 0x545957)
                 put(steel, u, v, 0.42, 0.24, 0.84, 0.24, 0x343637)
                 put(steel, u, v, 0.72, 0.25, 0.17, 0.25, 0xe9b43e)
-                put(steel, u, side * 10.48, 7.47, 3.18, 0.13, 0.13, 0x686a66)
-                put(steel, u, side * 8.6, 7.43, 1.16, 0.2, 0.48, 0x424341)
-                put(glow, u, side * 8.6, 7.31, 1.04, 0.08, 0.43, 0xffd69e)
+                put(steel, u, arm, 7.47, 3.18, 0.13, 0.13, 0x686a66)
+                put(steel, u, arm - side * 1.88, 7.43, 1.16, 0.2, 0.48, 0x424341)
+                put(glow, u, arm - side * 1.88, 7.31, 1.04, 0.08, 0.43, 0xffd69e)
               }
             }
           }
@@ -502,6 +702,19 @@ export class Roads {
         group.add(m)
         m.receiveShadow = true
         this.segments.push(m)
+        if (tp.length) {
+          const tg = new T.BufferGeometry()
+          tg.setAttribute('position', new T.Float32BufferAttribute(tp, 3))
+          tg.setAttribute('uv', new T.Float32BufferAttribute(tuv, 2))
+          tg.setAttribute('roadStrip', new T.Float32BufferAttribute(tstrip, 3))
+          tg.setIndex(tidx)
+          tg.computeVertexNormals()
+          tg.computeBoundingSphere()
+          const tm = new T.Mesh(tg, this.track)
+          group.add(tm)
+          tm.receiveShadow = true
+          this.segments.push(tm)
+        }
       }
     box(steel, 0, 7, 1040, 25, 1, 120, 0x615f5b)
     for (const s of [-1, 1]) {
@@ -577,6 +790,8 @@ export class Roads {
       let c = m.geometry.boundingSphere.center,
         d = Math.hypot(x - c.x, z - c.z)
       m.visible = d < 1140
+      // The country lane keeps its own surface through the wet response.
+      if (m.material === this.track) continue
       m.material = reflect && d < 655 ? this.wet : this.dry
     }
   }

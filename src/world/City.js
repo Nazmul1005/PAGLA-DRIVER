@@ -1,20 +1,53 @@
 import * as T from 'three'
 import { attribute, float, positionLocal, sin as tslSin, time, uniform, vec3 } from 'three/tsl'
-import { district } from './Layout.js'
+import { district, sceneryZone, ZONE } from './Layout.js'
 import { city } from './Bangladesh.js'
 import { cityAtlas } from './Atlas.js'
+import { atlasUV, ATLAS_WIDTH, ATLAS_HEIGHT } from './AtlasSize.js'
+import { village as villageTiles } from './Village.js'
+import { ground as groundTiles } from './Ground.js'
+import {
+  facade,
+  shop,
+  sign,
+  poster,
+  flag,
+  tree,
+  plantTile as plant,
+  white,
+  shrub,
+  water,
+  trail,
+} from './Tiles.js'
+import { villageBlock } from './VillageBuilder.js'
 
 const { PI, sin, cos } = Math
-const facade = (i, floors) => [i * 256, 1024 - floors * 64, 256, floors * 64]
-const shop = (i) => [(i % 4) * 256, 1536 + Math.floor(i / 4) * 256, 256, 256]
-const sign = (i) => [(i % 4) * 512, 1024 + Math.floor(i / 4) * 128, 512, 128]
-const poster = (i) => [i * 512, 1280, 512, 256]
-const flag = [1024, 1792, 256, 256]
-const tree = (i) => [1024 + i * 256, 1536, 256, 256]
-const white = [1996, 1792, 45, 256],
-  shrub = [1536, 1792, 256, 256]
-const water = [1792, 1792, 96, 256],
-  trail = [1888, 1792, 96, 256]
+// Villages spread over a small cluster of rural blocks. The cluster centre
+// is derived from the block coordinates so the same village always appears
+// in the same place, without needing to store it. Only the countryside belt
+// carries villages; the forest belt stays woodland and the farmland belt
+// stays open, so the two reads do not blur into one another.
+export function villageCluster(x, z, seed) {
+  // Work in 480 m cells, which is three street blocks across.
+  const cx = Math.floor(x / 480),
+    cz = Math.floor(z / 480)
+  const h = Math.sin(cx * 127.1 + cz * 311.7 + seed * 0.37) * 43758.5453
+  const g = Math.sin(cx * 269.5 + cz * 183.3 + seed * 0.71) * 24634.6345
+  const fx = h - Math.floor(h),
+    fz = g - Math.floor(g)
+  // The cluster sits inside the cell, and only about half of the cells
+  // carry a village at all.
+  if (fx > 0.5) return 0
+  const ox = (fx / 0.5) * 320 - 160,
+    oz = (fz - 0.5) * 300
+  const du = x - (cx * 480 + 240 + ox),
+    dv = z - (cz * 480 + 240 + oz)
+  const d = Math.hypot(du, dv)
+  // Blocks near the cluster centre hold the houses; the outer ring is
+  // fields, so the village thins out naturally at its edge.
+  if (d > 168) return 0
+  return 1 - d / 168
+}
 const metal = 0x525d60,
   shadow = 0x292726,
   ivory = 0xe6ddc5
@@ -38,10 +71,7 @@ class Batch {
   face(x, y, z, u, v, w, a, b, c, [tx, ty, tw, th], tint, level) {
     const index = this.pos.length / 3
     this.pos.push(x, y, z, u, v, w, u + a, v + b, w + c, x + a, y + b, z + c)
-    const l = (tx + 3) / 2048,
-      r = (tx + tw - 3) / 2048,
-      t = 1 - (ty + 3) / 2048,
-      d = 1 - (ty + th - 3) / 2048
+    const { l, r, t, d } = atlasUV(tx, ty, tw, th)
     this.uv.push(l, d, r, d, r, t, l, t)
     // `level` was authored as baked directional shading for an unlit material.
     // Now that the city is lit for real, keep only the material variety it
@@ -52,16 +82,61 @@ class Batch {
     // Static geometry carries no wind response.
     for (let i = 0; i < 4; i++) this.wind.push(0, 0)
   }
+  // A ground surface spread across a patch. The patch is cut into a grid of
+  // squares, and every square repeats the atlas cell across itself, so the
+  // grain of the surface keeps its scale instead of being stretched over the
+  // whole patch.
+  //
+  // The cells meet exactly, and each one samples all the way to the edge of
+  // its atlas cell. The ground surfaces are painted so they wrap, so the
+  // texture continues across the seam and no line shows between the squares.
+  ground(x0, z0, w, d, y, tile, tint = 0xffffff, level = 1, cell = 26, jitter = 0) {
+    const [tx, ty, tw, th] = tile
+    const cols = Math.max(1, Math.round(w / cell)),
+      rows = Math.max(1, Math.round(d / cell))
+    const stepX = w / cols,
+      stepZ = d / rows
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        const ax = x0 + i * stepX,
+          az = z0 + j * stepZ
+        // Each square repeats the atlas cell across itself, so a meadow
+        // shows the same tufts of grass at a believable scale everywhere.
+        const cellsX = Math.max(1, Math.round(stepX / cell)),
+          cellsZ = Math.max(1, Math.round(stepZ / cell))
+        const sx = stepX / cellsX,
+          sz = stepZ / cellsZ
+        // A small offset per square breaks up the repetition.
+        const ox = jitter ? (Math.random() - 0.5) * jitter : 0
+        const oz = jitter ? (Math.random() - 0.5) * jitter : 0
+        const index = this.pos.length / 3
+        for (let a = 0; a <= cellsX; a++)
+          for (let b = 0; b <= cellsZ; b++) {
+            const px = tx + (a / cellsX) * tw
+            const py = ty + (b / cellsZ) * th
+            this.pos.push(ax + ox + sx * a, y, az + oz + sz * b)
+            this.uv.push(px / ATLAS_WIDTH, 1 - py / ATLAS_HEIGHT)
+          }
+        color.setHex(tint).multiplyScalar(0.72 + (level - 0.5) * 0.34)
+        const count = (cellsX + 1) * (cellsZ + 1)
+        for (let k = 0; k < count; k++) {
+          this.rgb.push(color.r, color.g, color.b)
+          this.wind.push(0, 0)
+        }
+        for (let a = 0; a < cellsX; a++)
+          for (let b = 0; b < cellsZ; b++) {
+            const p = index + b * (cellsX + 1) + a
+            this.idx.push(p, p + 1, p + cellsX + 2, p, p + cellsX + 2, p + cellsX + 1)
+          }
+      }
+  }
   // A foliage card. `sway` records how high above the trunk each vertex
   // sits and the phase of the plant, which the vertex shader uses to bend
   // the canopy without moving the trunk.
   leaf(x, y, z, u, v, w, a, b, c, tile, tint, level, base, phase) {
     const index = this.pos.length / 3
     this.pos.push(x, y, z, u, v, w, u + a, v + b, w + c, x + a, y + b, z + c)
-    const l = (tile[0] + 3) / 2048,
-      r = (tile[0] + tile[2] - 3) / 2048,
-      t = 1 - (tile[1] + 3) / 2048,
-      d = 1 - (tile[1] + tile[3] - 3) / 2048
+    const { l, r, t, d } = atlasUV(tile[0], tile[1], tile[2], tile[3])
     this.uv.push(l, d, r, d, r, t, l, t)
     color.setHex(tint).multiplyScalar(0.72 + (level - 0.5) * 0.34)
     for (let i = 0; i < 4; i++) this.rgb.push(color.r, color.g, color.b)
@@ -125,7 +200,7 @@ class Batch {
         0,
         h,
         0,
-        i === 4 ? shrub : tree(i),
+        i === 4 ? shrub : plant(i),
         0xffffff,
         (j ? 0.75 : 1) * (0.94 + 0.14 * cos(x + z)),
         y,
@@ -274,6 +349,9 @@ function landmark(far, lit, trees, solid) {
 
 export class City {
   blocks = []
+  // Where the villages ended up, so the capture scripts and the map can
+  // point at real settlements rather than guessing at coordinates.
+  villages = []
   // Tracks the wetness already applied so the surface response only
   // touches the materials when the film actually changes.
   wet = -1
@@ -309,7 +387,9 @@ export class City {
       alphaTest: 0.47,
       roughness: 0.88,
       metalness: 0,
-      envMapIntensity: 0.42,
+      // Foliage is a thin cutout card, so a strong environment reflection
+      // washes the sky's blue across the whole plant.
+      envMapIntensity: 0.14,
     })
     // Wind bends the foliage. Each plant carries its own phase and its height
     // above the trunk, so the canopy leans and recovers while the trunk stays
@@ -337,6 +417,7 @@ export class City {
   block(x, z) {
     const { id, density } = city
     const kind = district(x, z),
+      zone = sceneryZone(x, z),
       far = new Batch(),
       near = new Batch(),
       trees = new Batch(),
@@ -629,20 +710,185 @@ export class City {
               trees.plant(u + 1, v, 2, 4, rng())
             }
       } else {
-        const mangrove = id === 'khulna'
-        if (mangrove) {
-          near.face(x - 56, 0.035, z + 56, x + 56, 0.035, z + 56, 0, 0, -112, water, 0xffffff, 1)
-          solid(x, z, 112, 112, 0.3)
-        } else {
+        // The rural blocks carry the villages. A village spreads over a
+        // handful of neighbouring blocks, so the grid of streets thins out
+        // into dirt tracks and the plots open into paddy fields.
+        const cluster = zone === ZONE.COUNTRYSIDE ? villageCluster(x, z, city.seed) : 0
+        if (cluster) {
+          villageBlock({ far, near, trees, lit, solid, rng, rand, pick, x, z, cluster })
+          this.villages.push([x, z, cluster])
+        } else if (zone === ZONE.FARMLAND) {
+          // Open farmland. Wide fields of crop, hedgerows and the odd
+          // farmhouse with its yard.
+          near.face(x - 62, 0.04, z + 4, x + 62, 0.04, z + 4, 0, 0, -8, trail, 0xffffff, 1)
+          near.face(x - 4, 0.03, z + 62, x + 4, 0.03, z + 62, 0, 0, -124, trail, 0xffffff, 1)
+          // The ground of the belt is meadow, so the fields read as plots cut
+          // out of a green landscape rather than as bare soil.
+          near.ground(x - 80, z - 80, 160, 160, 0.012, groundTiles.turf, 0xffffff, 1, 14, 2)
+          // The fields are large plots separated by earthen bunds. Each plot
+          // carries a crop of its own, so the belt is worked land throughout.
+          for (let i = 0; i < 4; i++) {
+            const fu = x + rand(-64, 64),
+              fv = z + rand(-64, 64)
+            near.face(fu - rand(14, 30), 0.025, fv + rand(14, 30), fu + rand(14, 30), 0.025, fv + rand(14, 30), 0, 0, -rand(28, 60), villageTiles.paddy, 0xffffff, 1)
+            // The bund that separates this plot from the next.
+            near.ground(fu - 31, fv - 31, 62, 62, 0.03, groundTiles.bund, 0xffffff, 1, 12, 1.5)
+          }
+          // A field of standing crop between the plots.
+          near.ground(x + rand(-58, 58), z + rand(-58, 58), 52, 52, 0.02, groundTiles.crop, 0xffffff, 1, 13, 2)
+          // A field of cut stubble, so the belt carries both a standing crop
+          // and a harvested one.
+          near.ground(x + rand(-58, 58), z + rand(-58, 58), 48, 48, 0.02, groundTiles.stubble, 0xffffff, 1, 13, 2)
+          // The hedgerows follow the bunds, so the fields are divided by
+          // living boundaries rather than by a scatter of scrub.
+          for (let i = 0; i < 3; i++) {
+            const along = rng() < 0.5
+            const offset = rand(-60, 60)
+            for (let t = -64; t <= 64; t += 3.2) {
+              const u = along ? x + t : x + offset,
+                v = along ? z + offset : z + t
+              if (rng() < 0.2) continue
+              if (Math.abs(u - x) < 7 || Math.abs(v - z) < 7) continue
+              trees.plant(u, v, rand(2.6, 4.4), 4, rng())
+            }
+          }
+          // A shelter belt of tall trees along the field edges, set back
+          // from the lane so the belt has a near edge and a far edge.
+          for (let i = 0; i < 20; i++) {
+            const u = x + rand(-72, 72),
+              v = z + rand(-72, 72)
+            if (Math.abs(u - x) < 12 || Math.abs(v - z) < 12) continue
+            plant(u, v, rand(12, 23), treeKind())
+          }
+          // A farmhouse and its outbuilding stand beside the lane.
+          if (rng() < 0.5) {
+            const hu = x + rand(-50, 50),
+              hv = z + rand(-50, 50)
+            far.box(hu, 1.9, hv, 8.4, 3.8, 6.6, 0xffffff, rand(0.9, 1.08), villageTiles.brick)
+            far.box(hu, 4.2, hv, 9, 0.7, 7.2, 0xffffff, 0.88, villageTiles.tin)
+            far.box(hu, 1.05, hv + 3.4, 1.1, 2.1, 0.12, 0x4a3524, 0.55)
+            solid(hu, hv, 8.4, 6.6, 3.8)
+            far.box(hu + 8, 1.4, hv + 4, 5, 2.8, 4.4, 0xffffff, 0.94, villageTiles.mud)
+            far.box(hu + 8, 3, hv + 4, 5.4, 0.5, 4.8, 0xffffff, 0.86, villageTiles.tin)
+          }
+        } else if (zone === ZONE.FOREST) {
+          // The forest belt. Dense stands of trees close in on the road,
+          // with a wide clearing for the highway.
           near.face(x - 4, 0.03, z + 62, x + 4, 0.03, z + 62, 0, 0, -124, trail, 0xffffff, 1)
           near.face(x - 62, 0.04, z + 4, x + 62, 0.04, z + 4, 0, 0, -8, trail, 0xffffff, 1)
-        }
-        for (let i = 0; i < 102; i++) {
-          const u = x + rand(-60, 60),
-            v = z + rand(-60, 60)
-          if (!mangrove && (Math.abs(u - x) < 5 || Math.abs(v - z) < 5)) continue
-          plant(u, v, rand(7, 23), mangrove ? 2 : treeKind())
-          trees.plant(u + 1.4, v, rand(1, 4.5), 4, rng())
+          // The ground is leaf litter rather than open soil. The litter runs
+          // right up to the verge so the treeline stands on the forest floor
+          // instead of hanging over bare dirt.
+          near.ground(x - 80, z - 80, 160, 160, 0.05, groundTiles.litter, 0xffffff, 1, 5, 0.7)
+          // The stand is layered. Undergrowth fills the floor, mid trees
+          // stand between, and the canopy trees close over the top. The
+          // heights are graded by distance from the road, so the wood has
+          // a wall of trunks at its edge and opens out behind them.
+          for (let i = 0; i < 130; i++) {
+            const u = x + rand(-74, 74),
+              v = z + rand(-74, 74)
+            // Leave the road corridor clear.
+            if (Math.abs(u - x) < 9 || Math.abs(v - z) < 9) continue
+            const clearing = rng() < 0.45
+            if (clearing) trees.plant(u, v, rand(1.4, 3.4), 4, rng())
+            else plant(u, v, rand(11, 25), treeKind())
+          }
+          // A second, taller stand set back from the first, so the treeline
+          // reads as two walls of trees rather than one flat row.
+          for (let i = 0; i < 34; i++) {
+            const u = x + rand(-76, 76),
+              v = z + rand(-76, 76)
+            if (Math.abs(u - x) < 26 || Math.abs(v - z) < 26) continue
+            plant(u, v, rand(19, 30), treeKind())
+          }
+        } else if (zone === ZONE.COUNTRYSIDE) {
+          // The countryside belt. The street grid loosens into a narrow
+          // lane with grass verges, scattered homesteads and paddy plots
+          // between the fields.
+          near.face(x - 4, 0.03, z + 62, x + 4, 0.03, z + 62, 0, 0, -124, trail, 0xffffff, 1)
+          near.face(x - 62, 0.04, z + 4, x + 62, 0.04, z + 4, 0, 0, -8, trail, 0xffffff, 1)
+          // Grass verges on both sides of the lane.
+          near.ground(x - 9, z + 53, 18, 18, 0.02, groundTiles.turf, 0xffffff, 1, 12, 1)
+          near.ground(x - 53, z - 9, 18, 18, 0.02, groundTiles.turf, 0xffffff, 1, 12, 1)
+          // The belt between the lanes is open meadow, so the countryside
+          // reads as grazing land rather than bare earth.
+          near.ground(x - 80, z - 80, 160, 160, 0.012, groundTiles.turf, 0xffffff, 1, 14, 2)
+          // Paddy plots and the odd grove.
+          for (let i = 0; i < 3; i++) {
+            const fu = x + rand(-58, 58),
+              fv = z + rand(-58, 58)
+            near.face(fu - rand(12, 24), 0.025, fv + rand(12, 24), fu + rand(12, 24), 0.025, fv + rand(12, 24), 0, 0, -rand(22, 46), villageTiles.paddy, 0xffffff, 1)
+          }
+          // A field of standing crop and a strip of cut stubble.
+          near.ground(x + rand(-56, 56), z + rand(-56, 56), 46, 46, 0.02, groundTiles.crop, 0xffffff, 1, 12, 2)
+          near.ground(x + rand(-56, 56), z + rand(-56, 56), 46, 46, 0.02, groundTiles.stubble, 0xffffff, 1, 12, 2)
+          // The trees are not scattered at random. A hedgerow follows each
+          // field boundary, a line of taller trees stands back from the
+          // lane, and a few groves fill the corners. The layering is what
+          // gives the belt its depth: the near hedgerow, the trees behind
+          // it, and the grove beyond that.
+          for (let i = 0; i < 3; i++) {
+            // A hedgerow running along one edge of the block.
+            const along = rng() < 0.5
+            const offset = rand(-58, 58)
+            for (let t = -62; t <= 62; t += 3.4) {
+              const u = along ? x + t : x + offset,
+                v = along ? z + offset : z + t
+              // The hedge is broken where a gap lets the cattle through.
+              if (rng() < 0.14) continue
+              if (Math.abs(u - x) < 7 || Math.abs(v - z) < 7) continue
+              trees.plant(u, v, rand(2.4, 4.6), 4, rng())
+            }
+          }
+          // A line of mature trees standing back from the lane.
+          for (let i = 0; i < 16; i++) {
+            const u = x + rand(-70, 70),
+              v = z + rand(-70, 70)
+            if (Math.abs(u - x) < 11 || Math.abs(v - z) < 11) continue
+            plant(u, v, rand(11, 22), treeKind())
+          }
+          // Two or three groves, so the belt has stands of real depth.
+          for (let g = 0; g < 3; g++) {
+            const gu = x + rand(-64, 64),
+              gv = z + rand(-64, 64)
+            for (let i = 0; i < 14; i++) {
+              const u = gu + rand(-13, 13),
+                v = gv + rand(-13, 13)
+              if (Math.abs(u - x) < 9 || Math.abs(v - z) < 9) continue
+              // The grove rises from low scrub to the tall canopy in the
+              // middle, the way a real wood thickens at its heart.
+              const height = rand(9, 24) * (1 - Math.min(1, Math.hypot(u - gu, v - gv) / 15) * 0.45)
+              plant(u, v, height, treeKind())
+            }
+          }
+          // A homestead with a courtyard wall beside the lane.
+          if (rng() < 0.34) {
+            const hu = x + rand(-46, 46),
+              hv = z + rand(-46, 46)
+            far.box(hu, 1.9, hv, 7.6, 3.8, 6.2, 0xffffff, rand(0.92, 1.06), villageTiles.brick)
+            far.box(hu, 4.1, hv, 8.2, 0.6, 6.8, 0xffffff, 0.87, villageTiles.tin)
+            far.box(hu, 1.0, hv + 3.2, 1.0, 2.0, 0.12, 0x4a3524, 0.55)
+            solid(hu, hv, 7.6, 6.2, 3.8)
+            // Courtyard wall with a gap for the gate.
+            far.box(hu - 4.6, 0.75, hv, 0.3, 1.5, 8, 0xffffff, 0.82, villageTiles.mud)
+            far.box(hu + 4.6, 0.75, hv, 0.3, 1.5, 8, 0xffffff, 0.82, villageTiles.mud)
+          }
+        } else {
+          const mangrove = id === 'khulna'
+          if (mangrove) {
+            near.face(x - 56, 0.035, z + 56, x + 56, 0.035, z + 56, 0, 0, -112, water, 0xffffff, 1)
+            solid(x, z, 112, 112, 0.3)
+          } else {
+            near.face(x - 4, 0.03, z + 62, x + 4, 0.03, z + 62, 0, 0, -124, trail, 0xffffff, 1)
+            near.face(x - 62, 0.04, z + 4, x + 62, 0.04, z + 4, 0, 0, -8, trail, 0xffffff, 1)
+          }
+          for (let i = 0; i < 102; i++) {
+            const u = x + rand(-60, 60),
+              v = z + rand(-60, 60)
+            if (!mangrove && (Math.abs(u - x) < 5 || Math.abs(v - z) < 5)) continue
+            plant(u, v, rand(7, 23), mangrove ? 2 : treeKind())
+            trees.plant(u + 1.4, v, rand(1, 4.5), 4, rng())
+          }
         }
       }
     }

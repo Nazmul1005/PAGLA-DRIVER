@@ -35,7 +35,7 @@
  <div class="wrap bar">
   <a class="brand" href="#overview"><img src="mark.svg" width="42" height="32" alt="">Pagla Driver</a>
   <nav id="sections" aria-label="Explore the game">
-    <a href="#overview" aria-current="location">Overview</a><a href="#gameplay">Gameplay</a><a href="#cities">Cities</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#controls">Controls</a>
+    <a href="#overview" aria-current="location">Overview</a><a href="#gameplay">Gameplay</a><a href="#features">Features</a><a href="#cities">Cities</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#controls">Controls</a><a href="#source">Source</a>
   </nav>
   <a class="repo" href="{{repo}}" aria-label="GitHub repository">{github}<span>GitHub</span>{diagonal}</a>
   <button id="toggle" aria-controls="sections" aria-label="Toggle navigation" aria-expanded="false">{menu}</button>
@@ -64,6 +64,11 @@
    {{shots}}
   </div>
   <p class="lead">Start in Shahbag with a Padma S1. Press <kbd>W</kbd> to drive or <kbd>E</kbd> at the starting point to enter Dhaka Sprint. Follow the cyan gates and slow to 45 km/h before the first right turn.</p>
+ </section>
+ <section class="wrap chapter" id="features">
+  <h2>Features</h2>
+  <p>One continuous map. The city never ends — it thins into farmland, then forest, then a village that has no city in it at all.</p>
+  <div class="features">{{features}}</div>
  </section>
  <section class="wrap chapter" id="cities">
   <h2>Eight cities</h2>
@@ -105,7 +110,45 @@
   <details><summary>Where is my progress saved?</summary><p>Your browser saves discoveries, cars, race records and credits locally. Online and downloaded copies have separate saves. Keep the offline file at the same path and use the same browser profile to keep your progress.</p></details>
   <details><summary>Can I change the weather and time?</summary><p>Yes. Set a fixed time or weather in Settings, or drive through a day in about 15 minutes. Rain reduces grip. Storms include flashing lightning. Choose Clear to avoid flashes.</p></details>
  </section>
- <div class="finish"><div class="wrap"><h2>Ready to drive?</h2><div class="actions">{{actions}}</div></div></div>
+ <section class="wrap chapter" id="source">
+   <h2>Source code</h2>
+   <p>Every snippet below is cut straight out of the files that ship in the game build, so this page cannot drift from the code that actually runs. Pick a category, then copy the part you want.</p>
+   <div class="picker code">
+    <div class="choices" role="group" aria-label="Show a category">{{snippetChoices}}</div>
+    <div aria-live="polite">{{snippets}}</div>
+   </div>
+  </section>
+  <section class="wrap chapter" id="download">
+   <h2>Download</h2>
+   <div class="download">
+    <div class="build">
+     <h3>{{version}}</h3>
+     <p>{{buildNote}}</p>
+     <dl class="facts">
+      <div><dt>Format</dt><dd>{{format}}</dd></div>
+      <div><dt>Size</dt><dd>{{size}} MB</dd></div>
+      <div><dt>Built</dt><dd>{{built}}</dd></div>
+      <div><dt>Platform</dt><dd>{{platform}}</dd></div>
+      <div><dt>Engine</dt><dd>{{engine}}</dd></div>
+      <div><dt>Needs</dt><dd>{{needs}}</dd></div>
+     </dl>
+     <div class="actions">{{actions}}</div>
+     <p class="fine">The download is the same single file the Play button opens. It runs offline from your own copy — no installer, no server and no internet after the first load.</p>
+    </div>
+    <div class="changelog">
+     <h3>What changed in {{version}}</h3>
+     {{changelog}}
+    </div>
+   </div>
+   <h3>Installing</h3>
+   <ol class="steps">
+    <li>Download <strong>PAGLA-DRIVER.html</strong> above.</li>
+    <li>Save it anywhere on your computer. Nothing else is needed.</li>
+    <li>Open it with a desktop browser — Chrome, Edge, Firefox or Safari.</li>
+    <li>Press <kbd>W</kbd> to drive. Fullscreen is on the pause menu.</li>
+   </ol>
+  </section>
+  <div class="finish"><div class="wrap"><h2>Ready to drive?</h2><div class="actions">{{actions}}</div></div></div>
 </main>
 <footer class="wrap">
  <a class="brand" href="#overview"><img src="mark.svg" width="42" height="32" alt="">Pagla Driver</a>

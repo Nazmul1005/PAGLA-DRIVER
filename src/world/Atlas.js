@@ -1,5 +1,10 @@
 import * as T from 'three'
 import { city } from './Bangladesh.js'
+import { paintVillage } from './Village.js'
+import { paintGround } from './Ground.js'
+import { ATLAS_WIDTH, ATLAS_HEIGHT } from './AtlasSize.js'
+
+const { PI } = Math
 
 // One texture for masonry, painted shop signs, street-level interiors, adverts and vegetation.
 const paints = ['#d4c7b2', '#b1775e', '#dbbc94', '#a5b8af', '#7a939c', '#a67668', '#c5c1ba', '#c3ad8e']
@@ -15,7 +20,8 @@ const shops = [
 ]
 export function cityAtlas(random) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 2048
+  canvas.width = ATLAS_WIDTH
+  canvas.height = ATLAS_HEIGHT
   const c = canvas.getContext('2d')
   function rect(color, ...args) {
     c.fillStyle = color
@@ -324,15 +330,32 @@ export function cityAtlas(random) {
     })
   cell(1792, 1536, 256, 256, () => {
     c.lineWidth = 9
-    c.strokeStyle = '#875e40'
+    c.strokeStyle = '#8a6a4a'
     c.beginPath()
     c.moveTo(128, 256)
     c.quadraticCurveTo(146, 142, 128, 65)
     c.stroke()
+    // A shadowed edge and the scars the fallen fronds leave behind.
+    c.strokeStyle = '#6d5138'
+    c.lineWidth = 3
+    c.beginPath()
+    c.moveTo(133, 256)
+    c.quadraticCurveTo(151, 142, 133, 65)
+    c.stroke()
+    c.strokeStyle = '#5e452f'
+    c.lineWidth = 1.5
+    for (let i = 0; i < 20; i++) {
+      const t = i / 20
+      const x = 128 + 18 * t * t
+      c.beginPath()
+      c.moveTo(x - 5, 256 - t * 191)
+      c.lineTo(x + 5, 254 - t * 191)
+      c.stroke()
+    }
     for (let i = 0; i < 13; i++) {
       const dx = Math.cos(i * 2.4) * 114,
         dy = Math.sin(i * 2.4) * 44
-      c.strokeStyle = ['#236757', '#499467', '#5fb367'][i % 3]
+      c.strokeStyle = ['#2f5b40', '#3d6c46', '#4b7d4d'][i % 3]
       c.lineWidth = 2.2
       for (let j = 0; j < 55; j++) {
         const t = j / 55,
@@ -411,6 +434,11 @@ export function cityAtlas(random) {
         random() * 5,
       )
   })
+  // The village shares the atlas so the world still ships as one texture.
+  paintVillage(c, random, cell, rect, dot, shade)
+  // The rural ground surfaces sit in the last band of the atlas.
+  paintGround(c, random, cell, rect, dot, shade)
+
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

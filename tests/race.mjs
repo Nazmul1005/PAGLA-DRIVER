@@ -6,7 +6,7 @@ import { divisions, selectCity, city } from '../src/world/Bangladesh.js'
 import { tune, cars } from '../src/vehicles/Cars.js'
 import { events, Race } from '../src/gameplay/Race.js'
 import { Physics, step } from '../src/vehicles/Physics.js'
-import { Obstacles, clamp, gap } from '../src/world/Layout.js'
+import { Obstacles, clamp, gap, surface } from '../src/world/Layout.js'
 
 // Run the production generators once with the game's Three.js alias. Only the
 // canvas used for painting textures is stubbed. No browser or GPU is required.
@@ -99,7 +99,9 @@ for (const [idx, event] of events.entries())
           race.tick(s, step, input, world, wet)
           if (input) {
             assert.equal(s.impact, 0, 'collision approaching gate ' + race.next)
-            assert(Math.min(gap(s.x), gap(s.z)) < 10, 'car left road')
+            // The car must stay on the carriageway. The paved width follows
+            // the street, so the country lanes are held to their own width.
+            assert(surface(s.x, s.z) === 1, 'car left road')
           }
         }
         assert(race.finished && race.won)

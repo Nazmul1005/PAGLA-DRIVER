@@ -1,12 +1,13 @@
 import { events } from '../gameplay/Race.js'
 import { landmarks } from '../gameplay/Save.js'
-import { district, districts, grid, gap, clamp, parkingLot } from '../world/Layout.js'
+import { district, districts, sceneryZone, grid, gap, clamp, parkingLot } from '../world/Layout.js'
 
 const cyan = '#28e5ff',
   pink = '#ff3f95',
   ink = '#050c1c',
   ring = Math.PI * 2
-const blocks = ['#16253c', '#292c3b', '#103036', '#113349', '#1e2747']
+// The five city districts, then the three rural belts of the western side.
+const blocks = ['#16253c', '#292c3b', '#103036', '#113349', '#1e2747', '#1d3226', '#16301f']
 const labelPositions = [
   [0, -245],
   [1120, -560],
@@ -36,7 +37,7 @@ function roads(c, x, z, r, full) {
   c.stroke()
   for (let a = near; a < far; a += 160)
     for (let b = top; b < bottom && b < 1120; b += 160) {
-      const k = district(a + 80, b + 80),
+      const k = sceneryZone(a + 80, b + 80),
         lake = a === 320 && (b === 160 || b === 320)
       c.fillStyle = lake ? '#104973' : blocks[k]
       c.fillRect(a + 13, b + 13, 134, 134)

@@ -83,16 +83,19 @@ export const events = [
     laps: 1,
     limit: 145,
     target: 0,
+    // The circuit stays on the city grid. The country lanes beyond the fringe
+    // are too narrow to race on, and the ring road is a raised ramp. The long
+    // legs are kept so the racing line has room to run.
+    // Every leg follows a real carriageway: the road mesh only exists on the
+    // multiples of 160, and the streets at x and z of 640 are the raised ring.
     points: [
-      [-800, 480],
-      [-1440, 480],
-      [-1440, 0],
-      [-1120, 0],
-      [-1120, -640],
-      [-1440, -640],
-      [-1440, -1280],
-      [-800, -1280],
-      [-800, -800],
+      [-160, 480],
+      [-480, 480],
+      [-480, 0],
+      [-160, 0],
+      [-160, -1120],
+      [0, -1120],
+      [0, -800],
     ],
   },
   {
@@ -102,18 +105,21 @@ export const events = [
     laps: 1,
     limit: 0,
     target: 0,
+    // The tour runs a lap of the whole built-up area, from the southern
+    // boulevards round the city and back through the centre. The long legs
+    // are held on flat avenues so the racing line has room. The tour avoids
+    // the raised ring at 640 and stays on the streets that actually exist.
     points: [
       [320, -1120],
-      [-320, -1120],
-      [-1120, -1120],
-      [-1120, -320],
-      [-1120, 480],
-      [-640, 480],
-      [-640, 1280],
-      [0, 1280],
+      [-160, -1120],
+      [-480, -1120],
+      [-480, -320],
+      [-480, 480],
+      [-320, 480],
+      [-320, 1280],
       [960, 1280],
-      [960, 640],
-      [1440, 640],
+      [960, 800],
+      [1440, 800],
       [1440, -160],
       [1440, -800],
       [800, -800],

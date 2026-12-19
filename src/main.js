@@ -55,6 +55,9 @@ async function init() {
     life=g.life=new Life(region,world.add)
   }
   g.loadWorld()
+  // The capture scripts need to know where the settlements actually are.
+  g.villages = () => (city?.villages ?? []).map(([x, z], i) => ['village-' + i, x, z])
+  g.city = () => city
   g.parkingDriver = new ParkingDriver(scene)
   const sky = (g.sky = new Sky(scene, () => g.sound.thunder()))
   const fx = (g.fx = new Effects(scene)),

@@ -1,0 +1,14 @@
+PAGLA DRIVER · Bengali pedestrian dialogue
+
+The game includes 12 synthetic performances of original lines. The clips were
+generated locally, edited for timing, pitch and levels, and encoded as MP3.
+
+Speech model — Sulabh Katiyar, Indic Tiny TTS: Bengali (2026)
+https://huggingface.co/sulabhkatiyar/indic-tiny-tts-bengali
+Training voices — AI4Bharat Rasa, Praveen Srinivasa Varadhan, Ashwin Sankar,
+Giri Raju and Mitesh M. Khapra, Interspeech 2024
+https://huggingface.co/datasets/ai4bharat/Rasa
+Acoustic model and dataset — CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Based on Matcha-TTS by Shivam Mehta et al. (ICASSP 2024) and Vocos by
+Hubert Siuzdak (ICLR 2024). The game ships only the resulting audio clips.

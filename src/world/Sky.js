@@ -3,7 +3,9 @@ import { clamp, height, parking, tunnel } from './Layout.js'
 
 const { sin, cos, PI, abs, exp } = Math
 const wetness = [0, 0, 0.62, 0.95, 1, 0.25],
-  haze = [0.00205, 0.00285, 0.0041, 0.0056, 0.0067, 0.015]
+  // A clear day over the countryside carries a long view. The haze only
+  // thickens with the weather, and the fog mode closes in completely.
+  haze = [0.00075, 0.00165, 0.0036, 0.0052, 0.0064, 0.014]
 const overcast = [0.15, 0.78, 0.76, 0.93, 1, 0.75],
   rainfall = [0, 0, 0.35, 0.8, 1, 0]
 const mod = (v, size) => v - Math.floor(v / size) * size

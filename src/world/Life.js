@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clamp, district, grid, height } from './Layout.js'
+import { clamp, district, grid, height, rural } from './Layout.js'
 import { avenue, city, streetOpen } from './Bangladesh.js'
 import { halfLength, halfWidth, pedestrianGap } from '../vehicles/Contacts.js'
 
@@ -118,7 +118,7 @@ function wrapGeometry() {
 
 // Blend into a passing line over the last couple of strides. Use the projected
 // width of the parked car so a diagonally parked vehicle gets enough room.
-function pass(a, b, axis, obstacle, side, length, narrow) {
+function pass(a, b, axis, obstacle, side, length, narrow, curb) {
   if (!obstacle) return a
   const across = abs(axis ? sin(obstacle.yaw) : cos(obstacle.yaw))
   const along = abs(axis ? cos(obstacle.yaw) : sin(obstacle.yaw))
@@ -127,12 +127,19 @@ function pass(a, b, axis, obstacle, side, length, narrow) {
   const offset = axis ? obstacle.z : obstacle.x
   const width = side * across + length * along + 0.39
   if (abs(a - offset) >= width) return a
-  const curb = grid(a), sign = Math.sign(a - curb)
+  // The kerb is the road the walker is on, not the nearest grid line, which
+  // can be the far side of the block.
+  const sign = Math.sign(a - curb)
   const outer = (offset - curb) * sign + width
-  const target = (a - offset) * sign > 0 && outer < (narrow ? 12.5 : 15.6)
+  const limit = narrow ? 12.5 : 15.6
+  const target = (a - offset) * sign > 0 && outer < limit
     ? offset + sign * width : offset - sign * width
   const t = clamp(1 - lead / 2.5, 0, 1)
-  return a + (target - a) * t * t * (3 - 2 * t)
+  // The pavement is bounded. A walker steps around a parked car, but never
+  // past the lamp posts or the guardrail at the kerb.
+  const moved = a + (target - a) * t * t * (3 - 2 * t)
+  const bound = curb + sign * limit
+  return sign > 0 ? Math.min(moved, bound) : Math.max(moved, bound)
 }
 
 const reactionDuration = 2.35
@@ -448,6 +455,9 @@ export class Life {
                 pz = axis ? line : a
               if ((px - x) ** 2 + (pz - z) ** 2 > radius ** 2 || abs(px) > 1590 || pz > 980 || pz < -1590)
                 continue
+              // The country lanes are cart tracks, not bus routes. City traffic
+              // keeps to the built-up streets so the countryside stays quiet.
+              if (rural(px, pz)) continue
               const block = Math.floor(a / 160) * 160
               if (!streetOpen(axis ? block : k, axis ? k : block, !!axis)) continue
               const seed = i * 71 + (k / 160) * 37 + dir * 19 + axis * 13 + city.seed
@@ -809,12 +819,29 @@ export class Life {
             const distance = Math.min(u, abs(114 - u), 228 - u)
             const angle = Math.min(PI / 2, distance / width)
             const forward = dir * sin(angle), lateral = side * end * cos(angle)
-            const lane = side * ((narrow ? 11.97 : 13.7) + width * forward)
-            const b = (axis ? i : j) + 137 - abs(u - 114) + end * width * (PI / 2 - cos(angle) - angle)
+            // The village lanes are narrow, so the people walk beside the
+            // track rather than along a pavement that is not there. The zone
+            // is read from the stretch of road the walker is on, which runs
+            // along the length of the street. An elevated street keeps the
+            // width of the city no matter where it runs.
+            const across = axis ? j : i
+            const along = (axis ? i : j) + 137 - abs(u - 114) + end * width * (PI / 2 - cos(angle) - angle)
+            const country = !narrow && rural(axis ? along : across, axis ? across : along)
+            // A country lane has no pavement, so the people walk on the verge
+            // just beyond the edge of the track rather than along a marked
+            // lane that is not there. The city pavements sit between the
+            // lamp posts and the guardrail, clear of the painted lane and of
+            // the trees along the kerb.
+            // A country lane has no pavement, so the people walk on the verge
+            // just beyond the edge of the track rather than along a marked
+            // lane that is not there. A raised street keeps to the narrow
+            // strip between the lane and the rail.
+            const lane = side * ((country ? 12.4 : narrow ? 11.97 : 13.7) + width * forward)
+            const b = along
             let a = (axis ? j : i) + lane
             if (!player) {
-              a = pass(a, b, axis, this.parked, halfWidth, halfLength, narrow)
-              a = pass(a, b, axis, this.walkerPlayer, 0.32, 0.32, narrow)
+              a = pass(a, b, axis, this.parked, halfWidth, halfLength, narrow, axis ? j : i)
+              a = pass(a, b, axis, this.walkerPlayer, 0.32, 0.32, narrow, axis ? j : i)
             }
             const cx = axis ? b : a, cz = axis ? a : b
             const d2 = (cx - x) ** 2 + (cz - z) ** 2
