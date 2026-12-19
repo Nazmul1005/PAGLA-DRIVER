@@ -151,7 +151,7 @@ export function mapTarget(canvas, g, clientX, clientY) {
   const z = clamp(((clientY - rect.top) / rect.height - 0.5) * 3520, -1600, 1600)
   for (let i = 0; i < events.length && i <= g.player.wins.length + 1; i++) {
     const [u, v] = events[i].points[0],
-      offset = shifted(g.s, u, v)
+      offset = shifted(g.focus ?? g.s, u, v)
     if (Math.hypot(u - x + (offset ? 144 : 0), v - z + (offset ? 64 : 0)) <= 72) return [u, v]
   }
   for (const i of g.player.found) {
@@ -214,10 +214,11 @@ function star(c, x, y) {
 export function drawMap(canvas, g, full = false, guidance) {
   const c = canvas.getContext('2d'),
     mid = canvas.width / 2,
-    { s, player, race, waypoint } = g
+    { player, race, waypoint } = g,
+    s = g.focus ?? g.s
   const x = full ? 0 : s.x,
     z = full ? 0 : s.z,
-    angle = full ? 0 : -s.yaw,
+    angle = full ? 0 : -(s.view ?? s.yaw),
     r = full ? 1760 : 185,
     scale = mid / r
   const target = race ? race.point : waypoint
@@ -296,6 +297,16 @@ export function drawMap(canvas, g, full = false, guidance) {
     const [u, v] = pos(...target)
     circle(c, u, v, 13, ink, cyan, 4)
     circle(c, u, v, 5, '#fff')
+  }
+  if (g.walker) {
+    const [cx, cy] = pos(g.s.x, g.s.z)
+    const d = Math.hypot(cx - px, cy - py)
+    if (d > 1) {
+      const k = Math.max(full ? 36 : 43, Math.min(d, mid - 20)) / d
+      const u = px + (cx - px) * k, v = py + (cy - py) * k
+      circle(c, u, v, 15, '#79f3c7')
+      text(c, 'P', u, v, 20)
+    }
   }
   circle(c, px, py, full ? 17 : 24, '#13c5ff4a', cyan, 2)
   marker(c, px, py, full ? 16 : 23, s.yaw + angle, '#fff')

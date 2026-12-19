@@ -105,6 +105,8 @@ export class Sky {
   cover = 0.15
   strike = 0
   sound = 0
+  // Strength of the gusting wind, in metres of travel at the crown.
+  wind = 0.3
   constructor(scene, thunderCallback) {
     this.thunder = thunderCallback
     this.fog = scene.fog = new T.FogExp2(0x444882, haze[0])
@@ -141,6 +143,11 @@ export class Sky {
     this.cover = damp(this.cover, overcast[mode], dt * 0.65)
     this.wet = damp(this.wet, wetness[mode], dt * (this.rain > 0.05 ? 0.28 : 0.043))
     this.fog.density = damp(this.fog.density, haze[mode], dt * 0.84)
+    // The wind rises with the weather and gusts in short bursts. It drives
+    // the sway of the foliage and the drift of the rain.
+    const breeze = 0.24 + this.cover * 0.5 + this.rain * 1.1
+    const gust = 0.72 + 0.28 * sin(t * 0.83) * sin(t * 0.31 + 1.7)
+    this.wind = damp(this.wind, breeze * gust, dt * 0.9)
     if (mode === 4) {
       if (!this.strike) this.strike = t + 1.65
       if (t >= this.strike) {

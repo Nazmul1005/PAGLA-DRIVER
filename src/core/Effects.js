@@ -19,9 +19,31 @@ export class Effects {
     this.tail = new T.PointLight(0xff240b, 0, 4)
     this.beam = new T.SpotLight(0xfff5de, 630, 66, 0.49, 0.68, 1.6)
     scene.add(this.sun, this.sun.target, this.hemi, this.tail, this.beam, this.beam.target)
-    studio(scene)
+    this.probe = studio(scene)
+    this.shadowQuality = -1
   }
-  lights(s, sky, tour) {
+  // Shadow resolution follows the graphics quality setting. The frustum
+  // stays tight around the car so the contact shadow under the body keeps
+  // its crisp edge at every level; only the resolution and the filtering
+  // radius change.
+  shadows(quality) {
+    if (quality === this.shadowQuality) return
+    this.shadowQuality = quality
+    const size = [512, 1024, 2048][quality] ?? 1024
+    const shadow = this.sun.shadow
+    if (shadow.mapSize.x !== size) {
+      shadow.mapSize.set(size, size)
+      // The old render target holds the previous resolution.
+      if (shadow.map) {
+        shadow.map.dispose()
+        shadow.map = null
+      }
+    }
+    // A wider kernel softens the penumbra as the resolution falls.
+    shadow.radius = [1.1, 1.6, 2.4][quality] ?? 1.6
+    shadow.bias = [-0.00034, -0.00017, -0.0001][quality] ?? -0.00017
+  }
+  lights(s, sky, tour, walker, time = 0, quality = 1) {
     const { x, z, yaw } = s,
       y = height(x, z),
       a = Math.sin(yaw),
@@ -30,9 +52,13 @@ export class Effects {
       day = 1 - night
     const { direction, cover, flash } = sky
     const sunHeight = Math.max(0, direction.y)
-    this.scene.environmentIntensity = 0.23 + day * (0.72 - 0.23 * cover)
+    // Refresh the light probe so glossy surfaces follow the sky and weather.
+    this.probe.update(sky, time, quality)
+    this.shadows(quality)
+    this.scene.environmentIntensity = 0.34 + day * (0.86 - 0.34 * cover)
     // Keep the local shadow map over the street ahead, even on elevated roads.
-    if (tour) this.sun.target.position.set(tour.x, height(tour.x, tour.z), tour.z)
+    const focus = tour || walker
+    if (focus) this.sun.target.position.set(focus.x, height(focus.x, focus.z), focus.z)
     else this.sun.target.position.set(x + 10 * a, y, z - 10 * b)
     this.sun.position.copy(direction)
     this.sun.position.y = Math.max(0.16, direction.y)
@@ -46,7 +72,8 @@ export class Effects {
     this.beam.position.set(x + 2.26 * a, y + 0.68, z - 2.26 * b)
     this.beam.target.position.set(x + 16 * a, height(x + 16 * a, z - 16 * b) - 0.35, z - 16 * b)
     this.beam.intensity = tour ? 0 : lamps * 550
-    if (!tour && (tunnel(x, z) || parking(x, z))) {
+    const street = walker || s
+    if (!tour && (tunnel(street.x, street.z) || parking(street.x, street.z))) {
       this.beam.intensity = 580
       this.scene.environmentIntensity = 0.24
       this.sun.intensity = 0.08

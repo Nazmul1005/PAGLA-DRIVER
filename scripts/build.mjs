@@ -1,12 +1,17 @@
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { lines } from '../src/audio/Dialogue.js'
 const read = (path) => readFileSync(path, 'utf8')
+const voices = Object.fromEntries(lines.flat().map(([name]) => [
+  name, readFileSync('src/audio/voices/' + name + '.mp3').toString('base64'),
+]))
 const {
   outputFiles: [js],
 } = await build({
   entryPoints: ['src/main.js'],
   bundle: true,
+  define: { BENGALI_VOICES: JSON.stringify(voices) },
   write: false,
   legalComments: 'inline',
   minify: true,
@@ -50,6 +55,7 @@ for (const [name, font, weight, style] of [
 }
 const licenses = ['three','@fontsource/noto-sans-bengali', '@fontsource/barlow', '@fontsource/barlow-condensed', '@fontsource/orbitron']
   .map((n) => read('node_modules/' + n + '/LICENSE'))
+  .concat(read('src/audio/voices/CREDITS.txt'))
   .join('\n')
 const html =
   read('index.html')

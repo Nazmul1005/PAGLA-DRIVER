@@ -6,6 +6,7 @@ import { district, districts } from '../world/Layout.js'
 import { landmarks } from '../gameplay/Save.js'
 import { keyName, labels } from '../core/Input.js'
 import { cameraNames } from '../core/Camera.js'
+import { stopped } from '../gameplay/OnFoot.js'
 import { directions, drawMap, mapTarget } from './Map.js'
 const icons = {
   drive: 'M6 3L21 12 6 21Z',
@@ -170,6 +171,7 @@ export class Interface {
     this.last = 0
     if (m === 'drive') {
       hud.innerHTML =
+        '<div id="dialogue" lang="bn" role="status"></div>' +
         '<div id="damage"></div><div id="place"></div><div id="climate"></div><div id="progress"></div><div id="compass"></div><div id="count"></div><div id="mini"><canvas id="radar" width="384" height="384"></canvas><span>' +
         key(k.map) +
         ' MAP</span></div><div id="meter"><small>' +
@@ -248,6 +250,7 @@ export class Interface {
           '<p>PAGLA DRIVER takes you across all eight divisions of Bangladesh. Each city is a fictional course inspired by local streets, rivers and landmarks.</p>' +
           row('Design and development', 'Nazmul') +
           row('Menu music', 'Buriganga Nights') +
+          row('Bengali voices', 'Indic Tiny TTS · Sulabh Katiyar · AI4Bharat Rasa') +
           row('Rendering', 'Three.js') +
           row('Typography', 'Orbitron · Barlow · Noto Sans Bengali') +
           row('Active renderer', g.backend) +
@@ -381,7 +384,8 @@ export class Interface {
               row(b, button('bind', g.binding === a ? 'Press a key' : keyName(k[a]), a, 'keybind')),
             )
             .join('') +
-          '<p>Keep left. Recover to repair crash damage and return to the road. Click a binding to change it. Arrow keys also drive. Drag to look around. Brake to a stop and hold to reverse.</p><p>Gamepad · RT / LT pedals, left stick steering, A handbrake, B back, X interact, Y camera, LB recover, RB tour, View map, Start pause.</p>' +
+          '<p>In Free Roam, stop and press ' + key(k.vehicle) + ' to get out. Walk with the driving keys, hold ' + key(k.hand) + ' to run and drag to look around. Return to the car marked P and press ' + key(k.vehicle) + ' to get in.</p>' +
+          '<p>Keep left. Hold the brake to reverse. Recover to repair damage and return to the road. Click a binding to change it. Arrows also drive.</p><p>Gamepad · Click the left stick to get in or out. Left stick to walk, right stick to look, A to run. RT / LT pedals, left stick steering, A handbrake, B back, X interact, Y camera, LB recover, RB tour, View map, Start pause.</p>' +
           button('bindings', 'Reset bindings', '', 'secondary')
       if (m === 'settings') {
         const select = (id, label, items, values) =>
@@ -483,14 +487,18 @@ export class Interface {
         n.innerHTML = str
       }
     }
+    text('dialogue', g.reaction?.text ?? '')
     text('speed', String(Math.round(Math.abs(s.speed) * 3.6)).padStart(3, '0'))
     text('gear', s.gear < 0 ? 'R' : s.gear)
     $('tach').firstChild.style.width = s.rpm / 81 + '%'
-    const guidance = !r && g.waypoint ? directions(s, g.waypoint) : null
+    const { walker, focus } = g
+    hud.classList.toggle('outside', !!walker)
+    hud.classList.toggle('boarding', !!walker && walker.phase !== 'foot')
+    const guidance = !r && g.waypoint ? directions(focus, g.waypoint) : null
     const point = r?.point || guidance?.next,
       d = r ? g.distance(point) : guidance?.distance
     drawMap($('radar'), g, false, guidance)
-    html('place', ico('pin') + '<span>'+city.name+'</span> · ' + districts[district(s.x, s.z)])
+    html('place', ico('pin') + '<span>'+city.name+'</span> · ' + districts[district(focus.x, focus.z)])
     html('damage',s.damage>.005?'<strong>Damage '+Math.max(1,Math.round(s.damage*100))+'%</strong> &nbsp; '+key(g.opt.keys.recover)+' Repair':'')
     html(
       'climate',
@@ -541,15 +549,21 @@ export class Interface {
       $('compass').classList.toggle('braking', !!needsBrake)
       html('compass', '<b>↑</b>' + Math.round(d) + ' M' + (cue ? ' &nbsp; ' + cue : ''))
       $('compass').firstChild.style.transform =
-        'rotate(' + (Math.atan2(point[0] - s.x, s.z - point[1]) - s.yaw) + 'rad)'
+        'rotate(' + (Math.atan2(point[0] - focus.x, focus.z - point[1]) - (focus.view ?? focus.yaw)) + 'rad)'
     } else html('compass', '')
-    html(
-      'prompt',
-      !r && g.near >= 0
-        ? key(k.interact) + ' ' + events[g.near].name
-        : !r && s.travel < 110
-          ? key(k.gas) + ' Drive &nbsp; ' + key(k.camera) + ' Camera &nbsp; ' + key(k.guide) + ' Controls'
-          : '',
-    )
+    const hints = []
+    if (walker?.phase === 'foot') {
+      if (walker.path) hints.push(key(k.vehicle) + ' Cancel')
+      else {
+        if (walker.nearby(s)) hints.push(key(k.vehicle) + ' Get in')
+        else hints.push(ico('garage') + ' ' + Math.round(Math.hypot(s.x - walker.x, s.z - walker.z)) + ' m')
+        hints.push(key(k.hand) + ' Run', key(k.camera) + ' View')
+      }
+    } else if (!walker && !r) {
+      if (stopped(s)) hints.push(key(k.vehicle) + ' Get out')
+      if (g.near >= 0) hints.push(key(k.interact) + ' ' + events[g.near].name)
+      else if (s.travel < 110) hints.push(key(k.gas) + ' Drive', key(k.camera) + ' Camera')
+    }
+    html('prompt', hints.join(' &nbsp; '))
   }
 }

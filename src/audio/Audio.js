@@ -1,5 +1,6 @@
 import { clamp, district } from '../world/Layout.js'
 import { menuMusic } from './MenuMusic.js'
+import { bumpMusic } from './BumpMusic.js'
 
 const banks = { Street: 4, Drift: 6, Sport: 6, Muscle: 8, Hyper: 10 }
 
@@ -41,7 +42,16 @@ export class Sound {
     this.main = gain(limiter, 0)
     this.music = gain(this.main)
     this.drive = gain(this.main)
-    this.cabin = lowPass(this.drive, 14000)
+    this.ambience = gain(this.drive, 1)
+    this.cabin = lowPass(this.ambience, 14000)
+    this.dialogue = gain(this.drive, 1.2)
+    this.voices = {}
+    // The build embeds the spoken lines. Decode them once, off the game loop.
+    for (const [key, mp3] of Object.entries(BENGALI_VOICES)) {
+      const data = Uint8Array.from(atob(mp3), ch => ch.charCodeAt(0))
+      this.voices[key] = ctx.decodeAudioData(data.buffer).catch(() => null)
+    }
+    this.stings = [0, 1, 2].map(i => bumpMusic(ctx, i))
     // Reflections off the tunnel walls. A low-pass feedback path loses
     // high frequencies and energy on every trip around the delay line.
     this.echo = gain(this.drive)
@@ -154,6 +164,38 @@ export class Sound {
     this.burst(frequency * 1.5, frequency * 1.5, 0.04, 0.17, 0.01, this.main)
   }
 
+  stopReaction() {
+    if (!this.reaction) return
+    for (const source of this.reaction) source.stop()
+    this.reaction = null
+    const t = this.ctx.currentTime
+    this.ambience.gain.cancelScheduledValues(t)
+    this.ambience.gain.setTargetAtTime(1, t, 0.05)
+  }
+
+  pedestrian(key, strength) {
+    const ctx = this.ctx
+    if (ctx?.state !== 'running') return
+    this.stopReaction()
+    const t = ctx.currentTime, playing = this.reaction = []
+    const play = (buffer, out, delay) => {
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.connect(out)
+      source.start(t + delay)
+      playing.push(source)
+    }
+    this.burst(142, 46, 0.2 + Math.min(0.28, strength / 80), 0.23, 0, this.drive)
+    this.sting = ((this.sting ?? -1) + 1) % this.stings.length
+    play(this.stings[this.sting], this.drive, 0.035)
+    this.ambience.gain.setTargetAtTime(0.36, t, 0.035)
+    this.voices[key].then(buffer => {
+      if (playing !== this.reaction) return
+      if (buffer) play(buffer, this.dialogue, 0.42)
+      this.ambience.gain.setTargetAtTime(1, t + 0.42 + (buffer?.duration ?? 0.5), 0.15)
+    })
+  }
+
   thunder() {
     this.burst(1300, 0, 0.54, 0.39, 0.18)
     this.burst(142, 0, 2.5, 2.4, 0.23)
@@ -162,7 +204,23 @@ export class Sound {
     this.burst(176, 0, 0.65, 2, 1.08)
   }
 
-  update(s, opt, rain, train, inTunnel, running) {
+  door(closed) {
+    // Latch, second detent, and the low resonance of the closing panel.
+    this.burst(3100, 0, 0.31, 0.074)
+    this.burst(closed ? 750 : 1250, 0, 0.52, 0.122, 0.038)
+    if (closed) {
+      this.burst(121, 42, 0.32, 0.28, 0.012)
+      this.burst(310, 0, 0.9, 0.3)
+    }
+  }
+
+  footstep(speed) {
+    const weight = 0.16 + speed * 0.036
+    this.burst(420, 0, weight, 0.18)
+    this.burst(1800 + Math.random() * 500, 0, weight * 0.45, 0.13, 0.04)
+  }
+
+  update(s, opt, rain, train, inTunnel, running, walker) {
     if (this.ctx?.state !== 'running') return
     const t = this.ctx.currentTime
     const set = (param, value, tau = 0.043) => param.setTargetAtTime(value, t, tau)
@@ -173,7 +231,9 @@ export class Sound {
       this.gear = null
       return
     }
-    const cockpit = opt.cam === 2
+    const cockpit = !walker && opt.cam === 2
+    const listener = walker || s
+    const motor = walker ? 0.72 / (1 + 0.16 * Math.hypot(walker.x - s.x, walker.z - s.z)) : 1
     set(this.cabin.frequency, cockpit ? 1560 : 15500, 0.071)
     set(this.echo.gain, inTunnel ? 0.61 : 0, 0.14)
     const rpm = s.rpm || 850,
@@ -187,9 +247,9 @@ export class Sound {
       if (hz) set(v.pitch, hz, 0.031)
     }
     set(this.intake.frequency, 455 + rpm * 0.11 + load * 1380)
-    voice(this.exhaust, (0.122 + 0.111 * load + 0.047 * speedRatio) * (cockpit ? 0.77 : 1), firing)
-    voice(this.crank, 0.127 + 0.117 * load, rpm / 60)
-    voice(this.combustion, 0.148 + 0.31 * load, 165 + firing * 0.79)
+    voice(this.exhaust, (0.122 + 0.111 * load + 0.047 * speedRatio) * (cockpit ? 0.77 : motor), firing)
+    voice(this.crank, (0.127 + 0.117 * load) * motor, rpm / 60)
+    voice(this.combustion, (0.148 + 0.31 * load) * motor, 165 + firing * 0.79)
     voice(this.gears, 0.017 * speedRatio * load, 300 + speed * 13)
     const skid = clamp((s.slip + s.brake * 0.22) * Math.min(1, speed / 5), 0, 1)
     voice(this.tires, skid * 0.81, 840 + speed * 4 + Math.sin(t * 35) * 57)
@@ -199,18 +259,19 @@ export class Sound {
     const weather = rain * (inTunnel ? 0.12 : 1)
     voice(this.rain, 0.105 * weather)
     voice(this.rainSide, weather * (0.09 + 0.032 * Math.sin(t * 1.6)) + 0.092 * speedRatio * rain)
-    voice(this.city, district(s.x, s.z) === 2 ? 0.019 : 0.096 + 0.022 * Math.sin(t * 0.97))
+    voice(this.city, district(listener.x, listener.z) === 2 ? 0.019 : 0.096 + 0.022 * Math.sin(t * 0.97))
 
     const spatial = (x, z, node, radius) => {
-      const dx = x - s.x,
-        dz = z - s.z,
+      const dx = x - listener.x,
+        dz = z - listener.z,
         d = Math.hypot(dx, dz)
-      const pan = (dx * Math.cos(s.yaw) + dz * Math.sin(s.yaw)) / Math.max(1, d)
+      const yaw = walker?.view ?? s.yaw
+      const pan = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(1, d)
       set(node.pan, clamp(pan, -1, 1), 0.076)
       return Math.max(0, 1 - d / radius) ** 2
     }
     // Follow the southern riverbank as the car approaches a crossing.
-    voice(this.river, 0.23 * spatial(s.x, clamp(s.z, 1140, 1600), this.riverPan, 150))
+    voice(this.river, 0.23 * spatial(listener.x, clamp(listener.z, 1140, 1600), this.riverPan, 150))
     const proximity = train ? spatial(train.x, train.z, this.railPan, 204) : 0
     voice(this.rails, proximity * (0.42 + 0.14 * Math.sin(41 * t)))
     voice(this.motor, proximity * 0.124, 92 + proximity * 37)

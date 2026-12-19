@@ -109,6 +109,44 @@ try {
     await page.evaluate(() => [paglaDriver.s.speed, paglaDriver.s.z, paglaDriver.frames, paglaDriver.draws, paglaDriver.sound.ctx?.state]),
   )
   await snap('drive')
+  if (process.argv.includes('pedestrians')) {
+    await checkSound('drive')
+    const decoded = await page.evaluate(async () => {
+      const { sound } = paglaDriver
+      const clips = await Promise.all(Object.values(sound.voices))
+      return clips.filter(clip => clip?.duration > 1 && clip.duration < 3.08 &&
+        clip.getChannelData(0).some(v => Math.abs(v) > 0.1)).length
+    })
+    assert.equal(decoded, 12)
+    const hit = await page.evaluate(() => {
+      const g = paglaDriver, { sound, s } = g
+      const meter = sound.ctx.createAnalyser()
+      sound.dialogue.connect(meter)
+      const samples = new Float32Array(meter.fftSize)
+      window.heardSpeech = () => {
+        meter.getFloatTimeDomainData(samples)
+        return samples.some(v => Math.abs(v) > 0.01)
+      }
+      // Start just short of a real Dhaka walker and advance through contact.
+      g.time = 0
+      g.life.walkers.clear()
+      g.rig.fresh = true
+      g.nextLine = [0, 0]
+      s.reset(-12.6, 69.1)
+      s.speed = 24
+      for (let i = 0; i < 6 && !s.pedestrianHit; i++) g.tick()
+      return { speed: s.speed, separation: s.z - s.pedestrianHit?.person.z, caption: g.reaction?.text }
+    })
+    assert(hit.speed <= 0 && hit.separation >= 2.68, JSON.stringify(hit))
+    assert.match(hit.caption, /চানাচুর/)
+    await page.waitForFunction(() => window.heardSpeech(), null, { timeout: 7000 })
+    assert.equal(await page.locator('#dialogue').textContent(), hit.caption)
+    await snap('pedestrian')
+    await key('Escape')
+    assert(await page.evaluate(() => !paglaDriver.reaction && !paglaDriver.sound.reaction))
+    await checkSound('music')
+    console.log('Offline pedestrian contact, Bengali captions, decoded voices, audible dialogue and pause checked')
+  }
   if (process.argv.includes('travel')) {
     // Check the same view after every trip so renderer counts are comparable.
     const { divisions, selectCity } = await import('../src/world/Bangladesh.js')

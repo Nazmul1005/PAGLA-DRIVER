@@ -145,6 +145,8 @@ If WebGPU initialization fails, the game attempts WebGL2. On graphics device los
 
 **Buriganga Nights** plays on the home screen and continues through the garage, car changes, settings, city tour and other menus. It fades out when you drive or race and returns when you pause or view results. If your browser blocks autoplay, click **Enable sound** or press a key. Under **Settings**, turn **Menu music** down to zero to keep only sound effects. **Master volume** and the home screen speaker button control all sound. Your levels are saved automatically.
 
+Pedestrians react to bumps in free roam and races. A direct hit stops the car, and the pedestrian turns toward you and shouts in Bengali. The 12 lines include comic insults and swearing. The voices and short musical cues work offline and follow **Master volume**. The Bengali speech bubble stays visible even when muted. [Voice credits](src/audio/voices/CREDITS.txt)
+
 ## Development and verification
 
 [Download the source ZIP](https://github.com/Nazmul1005/PAGLA-DRIVER/raw/refs/heads/main/dist/PAGLA-DRIVER-source.zip) or clone this repository. The distributed HTML works without Node.js. To rebuild locally, use Node.js 22 or newer with npm. Development was tested with Node.js 24.12.0. Package installation and the initial Playwright browser installation require network access unless already cached.
@@ -157,6 +159,7 @@ PAGLA_RACE_SWEEP=1 npm test
 npx playwright install chromium
 node scripts/check.mjs gpu suite launcher
 node scripts/check.mjs metal suite
+node scripts/check.mjs metal pedestrians
 node scripts/check.mjs gpu travel
 node scripts/check.mjs metal travel
 node scripts/check.mjs gpu lap

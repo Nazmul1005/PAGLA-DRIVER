@@ -1,5 +1,6 @@
 import { buildWheel } from './Wheels.js'
-import { buildShell, coachwork } from './Coachwork.js'
+import { buildShell, coachwork, doorHinge, doorAngle } from './Coachwork.js'
+import { createDriver } from './Driver.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -59,6 +60,41 @@ function carbonWeave() {
   return new T.MeshStandardMaterial({ map, metalness: 0.54, roughness: 0.38, side: T.DoubleSide })
 }
 
+// Metallic paint is a base coat with a suspension of aluminium flake under a
+// clear coat. Each flake is a tiny mirror that catches the sun on its own
+// axis, so the panel sparkles and the highlight breaks up as the car turns.
+// The map encodes one flat micro-facet per texel.
+function flakeNormal() {
+  const size = 512,
+    pixels = new Uint8Array(size * size * 4)
+  let seed = 0x9e3779b9
+  const random = () => {
+    seed = (Math.imul(seed ^ (seed >>> 15), 0x2545f491) + 0x9e3779b9) >>> 0
+    return seed / 4294967296
+  }
+  for (let i = 0; i < size * size; i++) {
+    // A facet tilted slightly off the surface normal, which is what gives
+    // the flake its glint. Keep the tilt small or the panel looks noisy.
+    const tilt = 0.34
+    const nx = (random() - 0.5) * tilt
+    const ny = (random() - 0.5) * tilt
+    const nz = Math.sqrt(Math.max(0.01, 1 - nx * nx - ny * ny))
+    const o = 4 * i
+    pixels[o] = Math.round((nx * 0.5 + 0.5) * 255)
+    pixels[o + 1] = Math.round((ny * 0.5 + 0.5) * 255)
+    pixels[o + 2] = Math.round((nz * 0.5 + 0.5) * 255)
+    pixels[o + 3] = 255
+  }
+  const map = new T.DataTexture(pixels, size, size, T.RGBAFormat)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.colorSpace = T.LinearSRGBColorSpace
+  map.needsUpdate = true
+  return map
+}
+
 // Bake each rigid assembly by material. Keep the moving joints as ordinary groups.
 function batch(parent) {
   const parts = new Map()
@@ -95,6 +131,12 @@ function batch(parent) {
     if (m.map) {
       // Project woven trim in local metres, including the underside of the splitters.
       const uv = rows.flat().flatMap(([x, y, z]) => [x + z * 0.38, (y + z * 0.62) * 4])
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    } else if (m.normalMap) {
+      // The flake layer needs a continuous coordinate across the panel. A
+      // planar projection in metres is enough for a high frequency noise
+      // field, and the seams fall where the body already changes shape.
+      const uv = rows.flat().flatMap(([x, y, z]) => [x + z * 0.29, y * 0.62 - z * 0.41])
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     }
     g.setIndex(indices)
@@ -135,13 +177,13 @@ function registration(index) {
 // Work from the original vertices on each impact so damage is reversible and
 // independent of frame rate. A shared displacement field keeps adjoining
 // panels, lights, trim and glass in contact as the hood or trunk buckles.
-function damageModel(body) {
+function damageModel(body, doorShell) {
   let parts, previous
   const unit = (v) => Math.min(1, Math.max(0, v))
   return (s) => {
     if (previous === s.collision || (!previous && !s.collision)) return
     previous = s.collision
-    parts ??= body.children
+    parts ??= [...body.children, ...doorShell.children]
       .filter((mesh) => mesh.isMesh)
       .map(({ geometry }) => ({
         geometry,
@@ -239,15 +281,36 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
   const root = new T.Group(),
     body = group(root)
   const b = batch(body)
+  // Build the door in chassis coordinates so it shares the dent field and
+  // paint with the other panels. Only its parent rotates around the hinge.
+  const hinge = group(body),
+    doorShell = group(hinge),
+    door = batch(doorShell)
+  hinge.name = 'Driver door'
+  hinge.position.copy(doorHinge)
+  doorShell.position.copy(doorHinge).negate()
   const pbr = (color, metalness, roughness) =>
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide })
   const led = (color) => new T.MeshBasicMaterial({ color, toneMapped: false, side: T.DoubleSide })
+  // The flake layer sits under the clear coat, so it drives the base normal.
+  // A second, much coarser copy gives the clear coat its faint orange peel.
+  const flake = flakeNormal()
+  const flakeFine = flake.clone()
+  flakeFine.repeat.set(90, 90)
+  flakeFine.needsUpdate = true
+  const peel = flake.clone()
+  peel.repeat.set(7, 7)
+  peel.needsUpdate = true
   const paint = new T.MeshPhysicalMaterial({
     color: paintHex,
     metalness: 0.55,
     roughness: 0.257,
     clearcoat: 0.95,
     clearcoatRoughness: 0.078,
+    normalMap: flakeFine,
+    normalScale: new T.Vector2(0.11, 0.11),
+    clearcoatNormalMap: peel,
+    clearcoatNormalScale: new T.Vector2(0.06, 0.06),
     side: T.DoubleSide,
   })
   const black = pbr(0x11151a, 0.45, 0.36),
@@ -290,6 +353,7 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
   flame.blending = T.AdditiveBlending
   const shade = pbr(0x10141c, 0.69, 0.19)
   buildShell(b, index, {
+    door,
     paint,
     black,
     shade,
@@ -311,15 +375,37 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
     bounce.add(glow, new T.PlaneGeometry(1.7, 2.2), s * 0.579, 0.036, 2.084, -PI / 2)
     bounce.add(beam, new T.PlaneGeometry(2.28, 4.3), s * 0.67, 0.04, -3.102, -PI / 2)
   }
-  const driver = buildCabin(body, b, roof, wind, { black, paint, cyan, chrome, tire, light })
+  const cabin = buildCabin(body, b, door, roof, wind, { black, paint, cyan, chrome, tire, light })
   bounce.finish()
+  door.finish()
   b.finish()
-  const deform = damageModel(body),
+  const deform = damageModel(body, doorShell),
     particles = sparks(root)
   const eye = new V()
-  function update(s, dt, cockpit = false, night = 0) {
+  const hood = new V()
+  let wetness = 0
+  function update(s, dt, cockpit = false, night = 0, occupant = null, wet = 0) {
+    hinge.rotation.y = (occupant?.door ?? 0) * doorAngle
     deform(s)
     particles(s)
+    // A water film smooths the paint and darkens it. Wet bodywork mirrors
+    // the sky far more sharply than dry clearcoat ever does.
+    if (wet !== wetness) {
+      wetness = wet
+      paint.roughness = 0.257 * (1 - wet * 0.74)
+      paint.clearcoat = 0.95 + wet * 0.05
+      paint.clearcoatRoughness = 0.078 * (1 - wet * 0.55)
+      paint.color.set(paintHex).multiplyScalar(1 - wet * 0.34)
+      paint.envMapIntensity = 1 + wet * 1.15
+      glass.roughness = 0.085 * (1 - wet * 0.6)
+      glass.envMapIntensity = 1 + wet * 0.7
+      chrome.roughness = 0.23 * (1 - wet * 0.35)
+      black.roughness = 0.36 * (1 - wet * 0.42)
+      tire.roughness = 0.84 * (1 - wet * 0.46)
+      carbon.roughness = 0.38 * (1 - wet * 0.4)
+      shade.roughness = 0.19 * (1 - wet * 0.4)
+      lens.roughness = 0.13 * (1 - wet * 0.5)
+    }
     // Limit suspension travel at the lowest corner, keeping the wheels planted.
     body.position.y = Math.max(-0.05, s.heave || 0)
     const pitch = s.pitch || 0,
@@ -344,10 +430,12 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
           ? 0.46 + 0.161 * Math.sin(s.rpm * 0.12)
           : 0
     flame.visible = flame.opacity > 0 && !(s.panels?.rear > 0.12)
-    glass.opacity = cockpit ? 0.018 : 0.87
-    driver(s, cockpit)
+    glass.opacity = cockpit ? 0.018 : 0.42
+    cabin(s, cockpit, occupant)
+    hood.set(0, index === 3 ? 1.152 : roof < 1.29 ? 0.99 : 1.062, wind - 0.035)
+      .applyQuaternion(body.quaternion).add(body.position)
     eye
-      .set(0.399, Math.min(1.11, roof - 0.14) - 0.016, roof < 1.29 ? 0.146 : 0.26)
+      .set(0.399, Math.min(1.094, roof - 0.17), 0.284)
       .applyQuaternion(body.quaternion)
       .add(body.position)
   }
@@ -355,9 +443,10 @@ export function createCar(index = 0, paintHex = 0xf2f6ff) {
   return {
     root,
     eye,
+    hood,
     update,
     setPaint(hex) {
-      paint.color.set(hex)
+      paint.color.set(hex).multiplyScalar(1 - wetness * 0.34)
     },
   }
 }
@@ -417,15 +506,23 @@ function instruments(body) {
   }
 }
 
-function buildCabin(body, b, roof, wind, { black, paint, cyan, chrome, tire, light }) {
+function buildCabin(body, b, door, roof, wind, { black, paint, cyan, chrome, tire, light }) {
   const { box, bar } = b
-  const height = Math.min(1.11, roof - 0.14)
   // Door cards, sills, bucket seats, rear shelf, center tunnel and dash.
   for (const side of sides) {
     const x = side * 0.399
-    box(black, 0.789 * side, 0.61, 0.095, 0.085, 0.41, 1.67, 0.047)
-    box(cyan, 0.75 * side, 0.763, 0.075, 0.008, 0.008, 1.28)
-    box(chrome, 0.749 * side, 0.701, -0.273, 0.032, 0.029, 0.171, 0.012)
+    const card = side > 0 ? door : b
+    card.box(black, 0.794 * side, 0.545, -0.078, 0.085, 0.507, 1.235, 0.035)
+    card.box(tire, 0.754 * side, 0.579, -0.078, 0.017, 0.29, 1.067, 0.008)
+    card.box(cyan, 0.75 * side, 0.763, -0.078, 0.008, 0.006, 1.16)
+    card.box(chrome, 0.74 * side, 0.701, -0.273, 0.032, 0.029, 0.171, 0.012)
+    card.box(black, 0.733 * side, 0.577, 0.06, 0.083, 0.07, 0.59, 0.024)
+    card.bar(chrome, [0.734 * side, 0.61, 0.066], [0.734 * side, 0.726, -0.062], 0.015)
+    card.bar(black, [0.739 * side, 0.461, -0.469], [0.751 * side, 0.461, -0.469], 0.083, 18)
+    box(tire, 0.717 * side, 0.23, -0.078, 0.212, 0.139, 1.29, 0.019)
+    box(chrome, 0.745 * side, 0.3, -0.078, 0.053, 0.005, 0.745)
+    box(black, 0.744 * side, 0.52, 0.767, 0.127, 0.589, 0.424, 0.016)
+    box(black, 0.744 * side, 0.52, -0.809, 0.127, 0.571, 0.204, 0.016)
     box(black, x, 0.474, 0.202, 0.47, 0.127, 0.475, 0.056)
     box(tire, x, 0.735, 0.478, 0.454, 0.562, 0.136, 0.054, 0.19)
     box(black, x, 1.045, 0.538, 0.25, 0.179, 0.141, 0.061, 0.13)
@@ -468,82 +565,21 @@ function buildCabin(body, b, roof, wind, { black, paint, cyan, chrome, tire, lig
   hub.add(tire, new T.TorusGeometry(0.161, 0.019, 10, 44))
   hub.add(black, new T.TorusGeometry(0.15, 0.0023, 5, 44), 0, 0, 0.015)
   hub.box(black, 0, 0, 0, 0.135, 0.108, 0.059, 0.027)
-  hub.box(chrome, 0, 0, 0.03, 0.056, 0.036, 0.007, 0.003)
+  hub.bar(chrome, [0, 0, 0.026], [0, 0, 0.032], 0.029, 24)
+  hub.bar(tire, [0, 0, 0.032], [0, 0, 0.033], 0.025, 24)
+  for (const x of [-0.01, 0, 0.01]) hub.bar(cyan, [x - 0.004, -0.009, 0.034], [x + 0.004, 0.009, 0.034], 0.0025)
   hub.box(cyan, 0, 0.16, 0.001, 0.015, 0.038, 0.038, 0.007)
   hub.bar(black, [0, 0, 0], [0, -0.151, 0], 0.016)
   for (const i of sides) {
     hub.bar(black, [0, 0, 0], [i * 0.16, 0, 0], 0.022)
     hub.box(cyan, i * 0.091, 0.011, 0.023, 0.021, 0.006, 0.004)
     hub.box(light, i * 0.091, -0.006, 0.023, 0.021, 0.006, 0.004)
-    hub.box(tire, i * 0.157, 0.029, 0.017, 0.061, 0.095, 0.069, 0.029)
-    hub.box(chrome, i * 0.156, 0.029, 0.051, 0.04, 0.029, 0.007, 0.003)
-    hub.box(cyan, i * 0.156, 0.025, 0.056, 0.021, 0.004, 0.003)
-    hub.box(tire, i * 0.132, 0.044, 0.025, 0.029, 0.047, 0.036, 0.013, 0, 0, -0.53 * i)
   }
   hub.finish()
-  // Helmet, reflective visor, suit, boots, two shoulder belts.
-  const torso = group(body, 0.399, 0.536, 0.263),
-    suit = batch(torso)
-  const head = group(torso, 0, height - 0.536, -0.046),
-    helmet = batch(head)
-  helmet.bar(tire, [0, 0.885 - height, 0.05], [0, 0, 0], 0.078, 10)
-  helmet.add(paint, new T.SphereGeometry(0.125, 20, 12).scale(0.94, 1.08, 1.04))
-  helmet.add(black, new T.SphereGeometry(0.125, 20, 12).scale(0.912, 0.64, 0.855), 0, 0.004, -0.046)
-  helmet.box(cyan, 0, 0.046, -0.142, 0.105, 0.006, 0.007, 0.002)
-  helmet.finish()
-  suit.box(black, 0, 0.185, 0, 0.36, 0.41, 0.216, 0.086, 0.147)
-  for (const i of sides) {
-    suit.box(chrome, 0.104 * i, 0.176, -0.104, 0.046, 0.345, 0.019, 0.009, 0.16)
-    suit.bar(black, [0.091 * i, 0, 0], [0.108 * i, 0.018, -0.341], 0.072, 9)
-    suit.bar(tire, [0.108 * i, 0.018, -0.341], [0.108 * i, -0.072, -0.52], 0.054, 9)
-  }
-  suit.finish()
-  // Two-link IK in chassis space. Each elbow stays on its arm's bend plane
-  // as the corresponding glove rotates with the steering wheel.
-  const up = new V(0, 1, 0),
-    direction = new V(),
-    axis = new V(),
-    shoulder = new V(),
-    target = new V(),
-    elbow = new V()
-  function bone(r) {
-    const sleeve = new T.Mesh(new T.CylinderGeometry(r * 0.78, r, 1, 9), black)
-    body.add(sleeve)
-    return sleeve
-  }
-  function connect(mesh, a, b) {
-    mesh.position.copy(a).lerp(b, 0.5)
-    mesh.scale.y = direction.subVectors(b, a).length() + 0.032
-    mesh.quaternion.setFromUnitVectors(up, direction.normalize())
-  }
-  const arms = sides.map((i) => ({ i, upper: bone(0.062), lower: bone(0.048) }))
-  return (s, cockpit) => {
-    head.visible = !cockpit
-    head.rotation.y = -(s.steer || 0) * 0.74
-    torso.rotation.z = (s.roll || 0) * 1.2
-    torso.rotation.x = (s.pitch || 0) * 0.88
+  const driver = createDriver(body, roof)
+  return (s, cockpit, occupant) => {
     wheel.rotation.z = -Math.atan((s.steer || 0) * 4.7)
     display(s, cockpit)
-    for (const { i, upper, lower } of arms) {
-      shoulder
-        .set(0.175 * i, 0.327, 0.009)
-        .applyQuaternion(torso.quaternion)
-        .add(torso.position)
-      target
-        .set(0.157 * i, 0.029, 0.017)
-        .applyQuaternion(wheel.quaternion)
-        .applyQuaternion(column.quaternion)
-        .add(column.position)
-      const d = axis.subVectors(target, shoulder).length()
-      axis.normalize()
-      direction.set(0.26 * i, -1, 0.25)
-      direction.addScaledVector(axis, -axis.dot(direction)).normalize()
-      elbow
-        .copy(shoulder)
-        .lerp(target, 0.5)
-        .addScaledVector(direction, Math.sqrt(Math.max(0, 0.293 ** 2 - d * d * 0.25)))
-      connect(upper, shoulder, elbow)
-      connect(lower, elbow, target)
-    }
+    driver.update(s, cockpit, occupant, wheel.rotation.z)
   }
 }
