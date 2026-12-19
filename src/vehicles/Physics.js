@@ -1,6 +1,6 @@
 import { height, clamp, surface } from '../world/Layout.js'
 import { cars } from './Cars.js'
-import { resolveContacts } from './Contacts.js'
+import { resolveContacts, resolvePedestrians } from './Contacts.js'
 export const step = 1 / 120
 // Body-frame dynamic bicycle. Yaw is clockwise from north. Forces in N, lengths in m.
 export class Physics {
@@ -32,6 +32,8 @@ export class Physics {
       slip: 0,
       impact: 0,
       collision: null,
+      pedestrianHit: null,
+      pedestrianContact: null,
       scrape: 0,
       damage: 0,
       panels: { front: 0, rear: 0, left: 0, right: 0 },
@@ -39,7 +41,7 @@ export class Physics {
       travel: 0,
     })
   }
-  tick(input, world, traffic = [], wet = 0) {
+  tick(input, world, traffic = [], wet = 0, pedestrians) {
     const dt = step,
       c = this.spec,
       m = c.mass,
@@ -115,12 +117,15 @@ export class Physics {
       0,
       1,
     )
+    const oldX = this.x, oldZ = this.z, oldYaw = this.yaw
     this.yaw += this.omega * dt
     const vx = this.speed * sa + this.side * ca,
       vz = -this.speed * ca + this.side * sa
     this.x += vx * dt
     this.z += vz * dt
     this.travel += V * dt
+    this.pedestrianHit = null
+    if (pedestrians) resolvePedestrians(this, pedestrians, oldX, oldZ, oldYaw)
     resolveContacts(this, world, traffic, inertia, dt)
     this.roll += dt * 8 * ((fy + ry) * 0.0055 - this.roll)
     this.pitch += dt * 9 * (this.ax * 0.0045 - this.pitch)

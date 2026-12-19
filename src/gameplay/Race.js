@@ -255,7 +255,7 @@ export class Race {
     }
     return false
   }
-  tick(s, dt, input, world, wet) {
+  tick(s, dt, input, world, wet, pedestrians) {
     if (this.finished) return
     const driving = this.time >= 0
     this.time += dt
@@ -289,7 +289,7 @@ export class Race {
       locate(r, path, this.length, this.total)
     }
     // Resolve contact against the positions that will be drawn for this step.
-    if (driving && input) s.tick(input, world, this.rivals, wet)
+    if (driving && input) s.tick(input, world, this.rivals, wet, pedestrians)
     if (event.target) {
       const angle = Math.atan2(Math.abs(s.side), Math.max(1, s.speed))
       if (s.speed > 7 && angle > 0.09 && s.impact < 2) {

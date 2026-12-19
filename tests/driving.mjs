@@ -7,6 +7,7 @@ import { cars } from '../src/vehicles/Cars.js'
 import { Physics, step } from '../src/vehicles/Physics.js'
 import { Obstacles } from '../src/world/Layout.js'
 import { Life } from '../src/world/Life.js'
+import { lines } from '../src/audio/Dialogue.js'
 
 // The interface resolves its two canvas containers at module load.
 globalThis.document = { getElementById: () => null }
@@ -27,6 +28,45 @@ function game() {
     persist() {},
   })
 }
+
+test('Bengali reactions rotate and never stack during a crash, including in races', () => {
+  for (const racing of [false, true]) {
+    const g = game(), heard = []
+    g.input = coast
+    g.sky = { wet: 0 }
+    g.sound.pedestrian = (key) => heard.push(key)
+    g.sound.stopReaction = () => {}
+    if (racing) {
+      g.race = new Race(0, g.s)
+      g.race.time = 0
+    }
+    g.s.reset(-12.6, 69.1)
+    g.s.speed = 24
+    for (let i = 0; i < 6; i++) g.tick()
+    assert.equal(heard.length, 1)
+    const first = lines[0].find(([key]) => key === heard[0])
+    assert.equal(g.reaction.text, first[1])
+    assert(g.s.pedestrianContact.hitTime > 0)
+    // A different walker can still gesture while the first is speaking.
+    g.s.reset(12.6, 80)
+    g.s.speed = 24
+    for (let i = 0; i < 6; i++) g.tick()
+    assert(g.s.pedestrianContact.hitTime > 0)
+    assert.equal(heard.length, 1)
+    for (let i = 0; i < 440; i++) g.tick()
+    assert.equal(g.reaction, null)
+    for (const bank of lines) {
+      const person = { seed: lines.indexOf(bank), react() {} }
+      for (let i = 0; i < bank.length; i++) {
+        g.pedestrianHit({ person, change: 4 })
+        assert(bank.some(([key, text]) => key === heard.at(-1) && text === g.reaction.text))
+        g.clearReaction()
+      }
+      assert.equal(new Set(heard.slice(-bank.length)).size, bank.length)
+    }
+    assert.notEqual(heard[0], heard[1])
+  }
+})
 
 test('Rivals can pass an idle player at every starting line, including the second lap', () => {
   for (const index of [0, 1, 5]) {

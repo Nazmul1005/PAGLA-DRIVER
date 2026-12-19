@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { attribute, normalView, positionViewDirection, positionWorld, reflector, screenUV, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { attribute, bumpMap, float, normalView, positionViewDirection, positionWorld, reflector, screenUV, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { height, district } from './Layout.js'
 import { city, streetOpen } from './Bangladesh.js'
 export function canvasMap(w, h, draw) {
@@ -237,10 +237,15 @@ export class Roads {
     const film = this.amount.mul(pools.mul(0.78).add(0.22)).mul(covered.mul(-0.9).add(1))
     const pavement = texture(road).rgb.mul(coarse.r.mul(0.38).add(0.81)).mul(film.mul(-0.46).add(1))
     const spill = pavement.mul(streetLight(strip, this.night, covered))
+    // Asphalt is not flat. The multiscale noise in the grit texture doubles
+    // as a height field, so the sun picks out the aggregate, the patches and
+    // the worn hollows instead of sliding over a mirror-flat surface.
+    const relief = coarse.r.mul(0.62).add(fine.r.mul(0.38))
     for (const material of [this.dry, this.wet]) {
       material.colorNode = pavement
       material.roughnessNode = fine.b.mul(0.16).add(0.76).sub(film.mul(0.48))
       material.emissiveNode = spill
+      material.normalNode = bumpMap(relief, float(0.42))
     }
     // Reflections build up toward grazing angles and break up in rough patches.
     const grazing = normalView.dot(positionViewDirection).saturate().oneMinus().pow2()

@@ -1,11 +1,13 @@
 import { Physics, step } from '../vehicles/Physics.js'
-import { recoveryClear } from '../vehicles/Contacts.js'
+import { pedestrianGap, recoveryClear } from '../vehicles/Contacts.js'
 import { tune, cars } from '../vehicles/Cars.js'
 import { grid, gap, clamp, parkingLot } from '../world/Layout.js'
 import {city,selectCity} from '../world/Bangladesh.js'
 import { load, profile, save, landmarks, travel, refreshLandmarks } from '../gameplay/Save.js'
 import { events, Race } from '../gameplay/Race.js'
+import { Walker, stopped, doorClear } from '../gameplay/OnFoot.js'
 import { Sound } from '../audio/Audio.js'
+import { lines } from '../audio/Dialogue.js'
 import { Rig, cameraNames } from './Camera.js'
 import { Input, defaults } from './Input.js'
 import { Interface } from '../ui/Interface.js'
@@ -17,6 +19,7 @@ export class Game {
   time = 0
   frames = 0
   race = null
+  walker = null
   stack = []
   waypoint = null
   clock = 0
@@ -68,6 +71,7 @@ export class Game {
     this.preview = p.index
   }
   show(mode, back = false) {
+    this.clearReaction()
     if (this.mode === 'drive') this.persist()
     if (['drive', 'home', 'pause', 'results'].includes(mode)) this.stack = []
     else if (!back && mode !== this.mode) this.stack.push(this.mode)
@@ -96,8 +100,17 @@ export class Game {
       return
     }
     if (this.mode === 'drive') {
+      if (k === 'vehicle') return this.vehicle()
+      if (this.walker) {
+        if (this.walker.phase !== 'foot') return
+        if (k === 'camera') {
+          this.walker.close = !this.walker.close
+          return
+        }
+        if (k === 'interact') return this.ui.note('Get in your car to start a race')
+      }
       if (k === 'camera') {
-        this.opt.cam = (this.opt.cam + 1) % 5
+        this.opt.cam = (this.opt.cam + 1) % cameraNames.length
         this.rig.fresh = true
         this.ui.note(cameraNames[this.opt.cam])
         this.persist()
@@ -133,6 +146,32 @@ export class Game {
     }
     if (['tour', 'map', 'guide', 'garage','divisions'].includes(k)) this.do(k)
   }
+  vehicle() {
+    if (this.race) return this.ui.note('Get out in Free Roam after the race')
+    const { s, world, footObstacles, walker } = this
+    if (walker) {
+      const message = walker.enter(s, world, footObstacles)
+      if (message) this.ui.note(message)
+      return
+    }
+    if (!stopped(s)) return this.ui.note('Stop the car to get out')
+    if (!doorClear(s, world, footObstacles)) return this.ui.note('Leave more room by the driver’s door')
+    this.ui.dismiss()
+    this.rig.look = 0
+    this.walker = new Walker(s)
+    this.persist()
+  }
+  get focus() {
+    return this.walker?.phase === 'foot' ? this.walker : this.s
+  }
+  get traffic() {
+    const vehicle = this.parkingDriver?.vehicle
+    return vehicle && !this.race ? this.life.traffic.concat(vehicle) : this.life.traffic
+  }
+  get footObstacles() {
+    const person = this.parkingDriver?.footObstacle
+    return person ? this.traffic.concat(person) : this.traffic
+  }
   remap(code) {
     if (code === 'Escape') {
       this.binding = null
@@ -158,10 +197,14 @@ export class Game {
   checkArrival() {
     const { x, z, yaw } = this.s
     // Saved positions can predate a building or land in a new traffic pattern.
-    this.life.update(x, z, this.time, this.sky.night, this.opt.quality)
+    this.life.update(x, z, this.time, this.sky.night, this.opt.quality, true, null, this.sky.wet)
+    this.parkingDriver?.tick(this.s, null, 0)
+    const crowd = this.life.tickPedestrians(this.s, this.time)
+    if (this.parkingDriver?.person) crowd.push(this.parkingDriver.person)
     const water = gap(x) > 16 && gap(z) > 16 &&
       (z > 1120 || (x > 320 && x < 480 && z > 160 && z < 480))
-    if (water || this.world.blocked(x, 0, z) || !recoveryClear(x, z, yaw, null, this.life.traffic)) {
+    if (water || this.world.blocked(x, 0, z) || !recoveryClear(x, z, yaw, null, this.traffic) ||
+        crowd.some(person => pedestrianGap(this.s, person) < 0)) {
       if (!this.recover()) this.s.reset()
     }
   }
@@ -177,7 +220,7 @@ export class Game {
       for (const offset of [0, -6, 6, -12, 12, -18, 18, -24, 24]) {
         const px = vertical ? grid(x) : x + offset, pz = vertical ? z + offset : grid(z)
         if (Math.max(Math.abs(px), Math.abs(pz)) > 1600) continue
-        if (!recoveryClear(px, pz, yaw, this.world, this.life.traffic)) continue
+        if (!recoveryClear(px, pz, yaw, this.world, this.traffic)) continue
         s.reset(px, pz, yaw)
         recovered = true
         break
@@ -187,6 +230,8 @@ export class Game {
       this.ui.note('Road blocked. Try recovery again in a moment.')
       return false
     }
+    this.clearReaction()
+    this.walker = null
     this.rig.fresh = true
     this.ui.note('Car recovered and repaired')
     return true
@@ -195,10 +240,11 @@ export class Game {
     return events.findIndex((e, i) => i <= this.player.wins.length + 1 && this.distance(e.points[0]) < 26)
   }
   reached([x, z], radius) {
-    if (Math.hypot(this.s.x - x, this.s.z - z) >= radius) return false
+    const from = this.focus
+    if (Math.hypot(from.x - x, from.z - z) >= radius) return false
     // Only the east ramp connects parking to the street. Don't collect through a wall.
-    if (parkingLot(x, z) === parkingLot(this.s.x, this.s.z)) return true
-    return Math.max(x, this.s.x) >= -16 && z > 176 && z < 304 && this.s.z > 176 && this.s.z < 304
+    if (parkingLot(x, z) === parkingLot(from.x, from.z)) return true
+    return Math.max(x, from.x) >= -16 && z > 176 && z < 304 && from.z > 176 && from.z < 304
   }
   distance([x, z]) {
     return Math.hypot(this.s.x - x, this.s.z - z)
@@ -217,6 +263,7 @@ export class Game {
       case 'travel': {
         if(this.race || this.mode!=='divisions') return
         if(n===city.id) return this.do('drive')
+        this.walker = null
         this.show('loading')
         requestAnimationFrame(()=>requestAnimationFrame(()=>{
           travel(p,n)
@@ -234,6 +281,7 @@ export class Game {
         this.back()
         break
       case 'home':
+        this.walker = null
         this.race = null
         this.s.reset(...p.place)
         this.show('home')
@@ -249,6 +297,7 @@ export class Game {
         this.do('free')
         break
       case 'free':
+        this.walker = null
         this.race = null
         this.waypoint = null
         this.s.reset()
@@ -263,6 +312,7 @@ export class Game {
         break
       case 'race':
         if (n > p.wins.length + 1) return
+        this.walker = null
         this.persist()
         this.race = new Race(n, this.s)
         this.waypoint = null
@@ -353,16 +403,34 @@ export class Game {
         this.show(command)
     }
   }
+  clearReaction() {
+    if (!this.reaction) return
+    this.sound.stopReaction()
+    this.reaction = null
+  }
+  pedestrianHit({ person, change }) {
+    person.react(this.time, this.s.x, this.s.z)
+    if (this.reaction) return
+    // Rotate through every line for this voice before repeating one.
+    const voice = person.seed & 1, bank = lines[voice]
+    this.nextLine ??= lines.map(set => Math.floor(Math.random() * set.length))
+    const [key, text] = bank[this.nextLine[voice]]
+    this.nextLine[voice] = (this.nextLine[voice] + 1) % bank.length
+    this.reaction = { text, until: this.time + 3.5 }
+    this.sound.pedestrian(key, change)
+  }
   tick() {
     const r = this.race,
       s = this.s,
       p = this.player
     // Traffic and the player must share a clock even between rendered frames.
     this.time += step
+    if (this.reaction && this.time >= this.reaction.until) this.clearReaction()
+    const people = this.walker ? null : this.life.tickPedestrians(s, this.time)
     if (r) {
       const before = Math.ceil(-r.time),
         gate = r.next
-      r.tick(s, step, this.input, this.world, this.sky.wet)
+      r.tick(s, step, this.input, this.world, this.sky.wet, people)
       if (before > 0 && before !== Math.ceil(-r.time)) this.sound.beep(before === 1 ? 960 : 620)
       if (gate !== r.next) this.sound.beep(780)
       if (r.finished) {
@@ -375,8 +443,16 @@ export class Game {
         this.persist()
       }
     } else {
-      this.life.tickTraffic(s, this.time)
-      s.tick(this.input, this.world, this.life.traffic, this.sky.wet)
+      this.life.tickTraffic(s, this.time, this.walker)
+      this.parkingDriver?.tick(s, this.walker, step)
+      if (people && this.parkingDriver?.person) people.push(this.parkingDriver.person)
+      if (this.walker) {
+        if (!this.walker.tick(s, this.input, this.world, this.footObstacles, this.sound, this.ui)) {
+          this.walker = null
+          this.rig.look = 0
+          this.rig.fresh = true
+        }
+      } else s.tick(this.input, this.world, this.traffic, this.sky.wet, people)
       this.timer += step
       if (this.timer > 4) {
         this.timer = 0
@@ -394,5 +470,6 @@ export class Game {
           this.persist()
         }
     }
+    if (people && s.pedestrianHit && !r?.finished) this.pedestrianHit(s.pedestrianHit)
   }
 }

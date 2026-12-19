@@ -1,6 +1,12 @@
 import * as T from 'three'
 import { buildFascias } from './Fascias.js'
 
+// Shared by the chassis and the driver's hand targets, in vehicle coordinates.
+export const doorHinge = new T.Vector3(0.93, 0, -0.705)
+export const doorAngle = 1.03
+const frontZ = doorHinge.z,
+  doorZ = 0.55
+
 // Each silhouette is drawn in metres relative to the axle midpoint. The first
 // four stations along Z are the cowl, windshield header, roof end and deck.
 export const coachwork = [
@@ -62,12 +68,13 @@ export function buildShell(b, index, materials) {
     const u = Math.abs(x) / (track + 0.098)
     return (back ? 0.067 : low ? 0.172 : 0.108) * u * u + (back ? 0.104 : 0.14) * u ** 8
   }
-  const skin = (m, rows, s) => b.strip(m, s > 0 ? rows.slice().reverse() : rows)
+  const skin = (m, rows, s, target = b) => target.strip(m, s > 0 ? rows.slice().reverse() : rows)
   const sides = []
   for (const s of both) {
-    const line = (m, points, r = 0.004, n = 5) => {
+    const door = s === 1 ? materials.door : b
+    const line = (m, points, r = 0.004, n = 5, target = b) => {
       const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
-      b.add(m, new T.TubeGeometry(path, Math.min(42, points.length - 1), r, n, false))
+      target.add(m, new T.TubeGeometry(path, Math.min(42, points.length - 1), r, n, false))
     }
     const rowAt = (z) => {
       const d = Math.abs(z) - base,
@@ -139,7 +146,7 @@ export function buildShell(b, index, materials) {
       }
     }
     const twoToneJoin = 0.904
-    const stations = new Set([start, stop, wind, end])
+    const stations = new Set([start, stop, wind, end, frontZ, doorZ])
     if (hyper) stations.add(twoToneJoin)
     for (let i = 1; i < 68; i++) {
       const z = lerp(start, stop, i / 68)
@@ -164,11 +171,62 @@ export function buildShell(b, index, materials) {
       s,
     )
     const sidePanel = (r) => [...r.edge.slice(8), ...r.flank.slice(1)]
-    if (hyper) {
-      const join = rows.findIndex((r) => r.z === twoToneJoin)
-      skin(paint, rows.slice(0, join + 1).map(sidePanel), s)
-      skin(shade, rows.slice(join).map(sidePanel), s)
-    } else skin(paint, rows.map(sidePanel), s)
+    // Cut the door from the actual flank. The sill shares its top vertices
+    // with the bottom of the door, so the closed panels meet even after damage.
+    const panels = rows.filter((r) => r.z >= frontZ && r.z <= doorZ).map(sidePanel)
+    const outer = panels.map((row) => row.slice(0, -2))
+    skin(paint, rows.filter((r) => r.z <= frontZ).map(sidePanel), s)
+    skin(paint, outer, s, door)
+    skin(
+      paint,
+      panels.map((row) => row.slice(-3)),
+      s,
+    )
+    skin(paint, rows.filter((r) => r.z >= doorZ && (!hyper || r.z <= twoToneJoin)).map(sidePanel), s)
+    if (hyper) skin(shade, rows.filter((r) => r.z >= twoToneJoin).map(sidePanel), s)
+    const bottom = outer.map((row) => row.at(-1))
+    line(black, bottom, 0.004)
+    for (const row of [outer[0], outer.at(-1)]) line(black, row, 0.004)
+    if (door !== b) {
+      // Return the skin into the door card. Offset the opposing jamb surfaces
+      // slightly to keep their depth distinct when latched.
+      const jamb = (row, inset) =>
+        row.map(([x, y, z]) => [
+          [x, y, z],
+          [0.794, y, z + inset],
+        ])
+      for (const edge of [outer[0], outer.at(-1)]) {
+        const dz = edge === outer[0] ? 0.012 : -0.012
+        b.strip(paint, jamb(edge, -dz))
+        door.strip(paint, jamb(edge, dz))
+      }
+      b.strip(
+        paint,
+        bottom.map(([x, y, z]) => [
+          [x, y, z],
+          [0.67, 0.267, z],
+        ]),
+      )
+      door.strip(
+        paint,
+        bottom.map(([x, y, z]) => [
+          [x, y, z],
+          [0.79, 0.311, z],
+        ]),
+      )
+      door.strip(
+        tire,
+        outer.map((row) => [row[0], [0.79, 0.791, row[0][2]]]),
+      )
+      for (const y of [0.39, 0.69]) {
+        b.box(black, 0.838, y, frontZ, 0.066, 0.045, 0.045, 0.008)
+        b.bar(chrome, [0.865, y - 0.032, frontZ], [0.865, y + 0.032, frontZ], 0.014)
+        door.box(black, 0.859, y, frontZ + 0.014, 0.06, 0.021, 0.04, 0.005)
+      }
+      b.box(chrome, 0.848, 0.636, doorZ, 0.032, 0.04, 0.032, 0.008)
+      door.box(black, 0.85, 0.636, doorZ - 0.005, 0.051, 0.058, 0.014, 0.004)
+      door.box(chrome, 0.85, 0.636, doorZ + 0.002, 0.028, 0.014, 0.003)
+    }
     skin(
       tire,
       rows.map((r) => [r.bottom, r.well]),
@@ -330,24 +388,45 @@ export function buildShell(b, index, materials) {
     line(black, cowl.at(-1).across, 0.018)
     line(black, hatch.at(-1).across, 0.014)
     line(black, hatch[0].across, 0.019)
-    const outline = [...cowl, ...center.slice(1), ...hatch.slice(1)]
-    const pillar = index === 0 ? 0.43 : muscle ? 0.525 : low ? 0.387 : 0.475
+    const outline = [...cowl, ...center.slice(1), ...hatch.slice(1), canopy(frontZ), canopy(doorZ)].sort(
+      (a, b) => a.foot[2] - b.foot[2],
+    )
     // The rear window ends in a rolled quarter panel. The side seam curls
     // back at the belt line to avoid a triangular slab behind the driver.
-    const inset = ({ foot }) => smoothstep(foot[2], rear - 0.135, end - 0.025)
+    const inset = ({ foot }) => smoothstep(foot[2], doorZ, end - 0.025)
     const windowEdge = (k) => k.pane(inset(k))
-    skin(
-      glass,
-      outline.map((k) => [k.pane(inset(k)), k.pane(lerp(inset(k), 1, 0.52)), k.rail]),
-      s,
+    const quarter = outline.filter((k) => k.foot[2] >= doorZ)
+    const pane = (points, target) => {
+      skin(
+        glass,
+        points.map((k) => [windowEdge(k), k.pane(lerp(inset(k), 1, 0.52)), k.rail]),
+        s,
+        target,
+      )
+      line(black, points.map(windowEdge), 0.016, 5, target)
+      if (index === 0)
+        line(
+          chrome,
+          points.map((k) => windowEdge(k).map((v, i) => (i === 0 ? v + s * 0.012 : v))),
+          0.006,
+          5,
+          target,
+        )
+    }
+    pane(
+      outline.filter((k) => k.foot[2] <= frontZ),
+      b,
     )
-    const quarter = outline.filter((k) => k.foot[2] >= rear - 0.22)
+    pane(
+      outline.filter((k) => k.foot[2] >= frontZ && k.foot[2] <= doorZ),
+      door,
+    )
+    pane(quarter, b)
     skin(
       frame,
       quarter.map((k) => sequence(5, (t) => k.pane(inset(k) * t))),
       s,
     )
-    line(black, outline.map(windowEdge), 0.016)
     line(
       black,
       outline.map((k) => k.rail),
@@ -367,59 +446,47 @@ export function buildShell(b, index, materials) {
       0.028,
       8,
     )
-    line(
-      black,
-      [canopy(pillar + 0.07).pane(0.012), canopy(pillar).pane(0.55), canopy(pillar - 0.05).rail],
-      low ? 0.016 : 0.028,
-    )
-    if (index === 0)
-      line(
-        chrome,
-        outline.map((k) => windowEdge(k).map((v, i) => (i === 0 ? v + s * 0.012 : v))),
-        0.006,
-      )
+    for (const z of [frontZ, doorZ]) {
+      const pillar = canopy(z)
+      line(black, [pillar.foot, pillar.pane(0.52), pillar.rail], z === frontZ ? 0.011 : low ? 0.016 : 0.028)
+    }
     // Mirrors have a dark lower shell, body-color cap and recessed glass.
-    const mount = wind + 0.212
+    const mount = low ? wind + 0.212 : frontZ + 0.048
+    const housing = low ? b : door
     const mirror = [1.028 * s, 0.971, mount + 0.096]
-    b.bar(black, canopy(mount).pane(0.135), [0.978 * s, 0.94, mount + 0.087], 0.026, 8)
-    b.add(black, new T.SphereGeometry(1, 16, 10).scale(0.131, 0.056, 0.081), ...mirror, 0, -0.24 * s)
-    b.add(
+    housing.bar(black, canopy(mount).pane(0.135), [0.978 * s, 0.94, mount + 0.087], 0.026, 8)
+    housing.add(black, new T.SphereGeometry(1, 16, 10).scale(0.131, 0.056, 0.081), ...mirror, 0, -0.24 * s)
+    housing.add(
       low ? shade : paint,
       new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, 1.43).scale(0.133, 0.059, 0.084),
       ...mirror,
       0,
       -0.24 * s,
     )
-    b.add(
+    housing.add(black, new T.SphereGeometry(1, 20, 10).scale(0.118, 0.051, 0.018), 1.007 * s, 0.969, mount + 0.171, 0, -0.26 * s)
+    housing.add(
       chrome,
-      new T.SphereGeometry(1, 16, 8).scale(0.105, 0.042, 0.013),
-      1.017 * s,
-      0.967,
-      mount + 0.162,
+      new T.SphereGeometry(1, 20, 10).scale(0.107, 0.043, 0.011),
+      1.004 * s,
+      0.969,
+      mount + 0.182,
       0,
       -0.26 * s,
     )
-    const doorZ = hyper ? 0.52 : sports ? 0.329 : pillar + 0.07,
-      frontZ = low ? -0.787 : -base + 0.67
-    const jamb = (z, t) => flank(lerp(0.248, belt(z) - 0.083, t), z, 0.0025)
-    const seam = [
-      ...sequence(7, (t) => jamb(frontZ + 0.085 * (1 - t) ** 4, 1 - t)),
-      ...sequence(13, (t) => flank(0.248 + 0.017 * t, lerp(frontZ + 0.085, doorZ - 0.124, t), 0.003)),
-      ...sequence(9, (t) => jamb(doorZ - 0.124 * (1 - t) ** 3, t)),
-    ]
-    line(black, seam, 0.0039)
-    const latch = doorZ - (sports ? 0.224 : 0.148)
+    const latch = doorZ - 0.2
     line(
       black,
       sequence(4, (t) => flank(0.724 + 0.014 * t, latch + 0.154 * t, 0.009)),
       0.016,
       8,
+      door,
     )
     line(
       low ? shade : chrome,
       sequence(4, (t) => flank(0.731 + 0.014 * t, latch + 0.146 * t, 0.019)),
       0.008,
       6,
+      door,
     )
     skin(
       carbon,
@@ -483,37 +550,48 @@ export function buildShell(b, index, materials) {
         )
     } else if (sports) {
       // A swept blade rolls into a deep, louvered duct ahead of the rear wheel.
-      const scoop = sequence(24, (t) => {
-        const z = lerp(-0.071, 0.893, t),
-          upper = 0.435 + 0.285 * Math.sin(1.75 * t) ** 1.7
-        const lower = 0.432 - 0.102 * t + 0.027 * Math.sin(Math.PI * t)
-        return sequence(6, (u) => flank(lerp(lower, upper, u), z, 0.013 + 0.016 * Math.sin(Math.PI * u)))
-      })
-      skin(black, scoop, s)
-      line(
-        paint,
-        scoop.map((k) => k.at(-1)),
-        0.018,
-        8,
-      )
-      line(
-        shade,
-        scoop.map((k) => k[0]),
-        0.014,
-      )
-      skin(
-        paint,
-        scoop.map((row, i) => {
-          const q = i / 24
-          return [
-            row[0],
-            flank(row[0][1] - 0.037 * q, row[0][2], 0.013 + 0.039 * q),
-            flank(row[0][1] - 0.083 * q, row[0][2], 0.013 + 0.025 * q),
-            flank(row[0][1] - 0.121 * q, row[0][2], 0.013),
-          ]
-        }),
-        s,
-      )
+      for (const [from, to, target] of [
+        [-0.071, doorZ, door],
+        [doorZ, 0.893, b],
+      ]) {
+        const scoop = sequence(14, (v) => {
+          const z = lerp(from, to, v),
+            t = (z + 0.071) / 0.964
+          const upper = 0.435 + 0.285 * Math.sin(1.75 * t) ** 1.7
+          const lower = 0.432 - 0.102 * t + 0.027 * Math.sin(Math.PI * t)
+          return sequence(6, (u) => flank(lerp(lower, upper, u), z, 0.013 + 0.016 * Math.sin(Math.PI * u)))
+        })
+        skin(black, scoop, s, target)
+        line(
+          paint,
+          scoop.map((k) => k.at(-1)),
+          0.018,
+          8,
+          target,
+        )
+        line(
+          shade,
+          scoop.map((k) => k[0]),
+          0.014,
+          5,
+          target,
+        )
+        skin(
+          paint,
+          scoop.map(([p]) => {
+            const [, y, z] = p,
+              q = (z + 0.071) / 0.964
+            return [
+              p,
+              flank(y - 0.037 * q, z, 0.013 + 0.039 * q),
+              flank(y - 0.083 * q, z, 0.013 + 0.025 * q),
+              flank(y - 0.121 * q, z, 0.013),
+            ]
+          }),
+          s,
+          target,
+        )
+      }
       for (let j = 0; j < 3; j++)
         line(
           shade,
@@ -538,7 +616,7 @@ export function buildShell(b, index, materials) {
         }
       } else {
         const vent = sequence(7, (t) => {
-          const z = lerp(-base + 0.438, -base + 0.637, t),
+          const z = lerp(-base + 0.438, Math.min(-base + 0.637, frontZ - 0.023), t),
             h = index === 0 ? 0.565 : 0.428
           return [flank(h + (0.643 - h) * t, z, 0.009), flank(0.676 - 0.033 * t, z, 0.012)]
         })
@@ -556,6 +634,10 @@ export function buildShell(b, index, materials) {
       }
     }
   }
-  b.box(tire, 0, 0.254, 0, 1.325, 0.221, 4.08, 0.035)
+  // Drop the cabin floor below the driver's heels, keeping the lower frame
+  // continuous under the seats and closing the footwell behind the pedals.
+  b.box(tire, 0, 0.161, 0, 1.325, 0.044, 4.08, 0.012)
+  b.box(tire, 0, 0.362, -0.782, 1.37, 0.394, 0.098, 0.014)
+  b.box(tire, 0, 0.3, 0.382, 1.325, 0.237, 0.814, 0.021)
   buildFascias(b, index, materials, sides, setback, coachwork[index])
 }

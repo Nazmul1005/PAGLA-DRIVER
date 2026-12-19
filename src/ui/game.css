@@ -537,6 +537,41 @@ output {
 #hud > div:empty {
   display: none;
 }
+#dialogue {
+  top: 21%;
+  left: 50%;
+  width: max-content;
+  max-width: 58%;
+  padding: 0.45em 0.95em;
+  color: #09152b;
+  background: #fff6d7;
+  border: 0.12em solid currentColor;
+  border-radius: 0.6em;
+  box-shadow: 0 0.15em currentColor;
+  font: 700 clamp(15px, 1.42em, 30px)/1.4 Bangla, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateX(-50%);
+  transform-origin: center bottom;
+  transition: transform 165ms cubic-bezier(0.23, 1, 0.32, 1), opacity 140ms ease-out;
+  @starting-style {
+    transform: translate(-50%, 8%) scale(0.94);
+    opacity: 0;
+  }
+}
+#dialogue::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -0.46em;
+  width: 0.72em;
+  height: 0.72em;
+  background: inherit;
+  border: solid currentColor;
+  border-width: 0 0.12em 0.12em 0;
+  box-shadow: 0.09em 0.09em currentColor;
+  transform: rotate(45deg) skew(10deg, 10deg);
+}
 #place {
   left: 0;
   font-weight: 800;
@@ -604,6 +639,15 @@ output {
 }
 #prompt {
   bottom: 0;
+}
+#hud.outside #meter,
+#hud.outside #damage,
+#hud.boarding > div {
+  display: none;
+}
+#hud.outside #prompt kbd:first-child {
+  color: #8ffadb;
+  border-color: #8ffadb;
 }
 #toast {
   position: absolute;

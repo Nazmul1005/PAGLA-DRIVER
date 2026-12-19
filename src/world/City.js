@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { attribute, float, positionLocal, sin as tslSin, time, uniform, vec3 } from 'three/tsl'
 import { district } from './Layout.js'
 import { city } from './Bangladesh.js'
 import { cityAtlas } from './Atlas.js'
@@ -26,6 +27,9 @@ class Batch {
   uv = []
   rgb = []
   idx = []
+  // Per vertex wind data for the vegetation: height above the trunk and a
+  // per plant phase, so neighbouring trees do not sway in lockstep.
+  wind = []
   quad(x, y, z, w, h, angle, tile = white, tint = 0xffffff, level = 1) {
     const u = (cos(angle) * w) / 2,
       v = (-sin(angle) * w) / 2
@@ -39,9 +43,33 @@ class Batch {
       t = 1 - (ty + 3) / 2048,
       d = 1 - (ty + th - 3) / 2048
     this.uv.push(l, d, r, d, r, t, l, t)
-    color.setHex(tint).multiplyScalar(level)
+    // `level` was authored as baked directional shading for an unlit material.
+    // Now that the city is lit for real, keep only the material variety it
+    // also carried and let the sun supply the direction.
+    color.setHex(tint).multiplyScalar(0.72 + (level - 0.5) * 0.34)
     for (let i = 0; i < 4; i++) this.rgb.push(color.r, color.g, color.b)
     this.idx.push(index, index + 1, index + 2, index, index + 2, index + 3)
+    // Static geometry carries no wind response.
+    for (let i = 0; i < 4; i++) this.wind.push(0, 0)
+  }
+  // A foliage card. `sway` records how high above the trunk each vertex
+  // sits and the phase of the plant, which the vertex shader uses to bend
+  // the canopy without moving the trunk.
+  leaf(x, y, z, u, v, w, a, b, c, tile, tint, level, base, phase) {
+    const index = this.pos.length / 3
+    this.pos.push(x, y, z, u, v, w, u + a, v + b, w + c, x + a, y + b, z + c)
+    const l = (tile[0] + 3) / 2048,
+      r = (tile[0] + tile[2] - 3) / 2048,
+      t = 1 - (tile[1] + 3) / 2048,
+      d = 1 - (tile[1] + tile[3] - 3) / 2048
+    this.uv.push(l, d, r, d, r, t, l, t)
+    color.setHex(tint).multiplyScalar(0.72 + (level - 0.5) * 0.34)
+    for (let i = 0; i < 4; i++) this.rgb.push(color.r, color.g, color.b)
+    this.idx.push(index, index + 1, index + 2, index, index + 2, index + 3)
+    // The canopy leans more the further it is from the trunk, so the bend
+    // curves instead of shearing the whole card sideways.
+    const heights = [0, 0, 1, 1].map((k) => Math.min(1, Math.max(0, (y + b * k - base) / Math.max(0.001, b))))
+    for (const h of heights) this.wind.push(h, phase)
   }
   box(x, y, z, w, h, d, tint, level = 1, tile = white) {
     const a = x - w / 2,
@@ -80,18 +108,30 @@ class Batch {
   }
   plant(x, z, h, i, angle, y = 0) {
     const width = h * (i === 4 ? 1 : 0.92 + 0.18 * sin(angle * 4))
-    for (let j = 0; j < 2; j++)
-      this.quad(
-        x,
-        h / 2 + y,
-        z,
-        width,
+    // Each plant gets its own phase so a row of trees does not sway in
+    // lockstep, and the wind rises from the trunk to the crown.
+    const phase = (x * 12.9898 + z * 78.233) % 6.283185
+    for (let j = 0; j < 2; j++) {
+      const facing = angle + (j * PI) / 2,
+        halfU = (cos(facing) * width) / 2,
+        halfV = (-sin(facing) * width) / 2
+      this.leaf(
+        x - halfU,
+        y,
+        z - halfV,
+        x + halfU,
+        y,
+        z + halfV,
+        0,
         h,
-        angle + (j * PI) / 2,
+        0,
         i === 4 ? shrub : tree(i),
         0xffffff,
         (j ? 0.75 : 1) * (0.94 + 0.14 * cos(x + z)),
+        y,
+        phase,
       )
+    }
   }
   build(scene, mat, name) {
     const g = new T.BufferGeometry()
@@ -99,7 +139,46 @@ class Batch {
     g.setAttribute('color', new T.Float32BufferAttribute(this.rgb, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
     g.setIndex(this.idx)
-    // MeshBasicMaterial does not require normals.
+    // Every quad is wound counter-clockwise when seen from outside, so the
+    // face normal can be read straight from the vertex order. Smooth shading
+    // across a quad would round off the crisp masonry edges, so each quad
+    // keeps a flat normal.
+    const normal = new Float32Array(this.pos.length)
+    for (let i = 0; i < this.idx.length; i += 3) {
+      const a = this.idx[i] * 3,
+        b = this.idx[i + 1] * 3,
+        c = this.idx[i + 2] * 3
+      const ux = this.pos[b] - this.pos[a],
+        uy = this.pos[b + 1] - this.pos[a + 1],
+        uz = this.pos[b + 2] - this.pos[a + 2]
+      const vx = this.pos[c] - this.pos[a],
+        vy = this.pos[c + 1] - this.pos[a + 1],
+        vz = this.pos[c + 2] - this.pos[a + 2]
+      let nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx
+      const length = Math.hypot(nx, ny, nz)
+      if (length < 1e-9) continue
+      nx /= length
+      ny /= length
+      nz /= length
+      for (const v of [a, b, c]) {
+        normal[v] += nx
+        normal[v + 1] += ny
+        normal[v + 2] += nz
+      }
+    }
+    for (let i = 0; i < normal.length; i += 3) {
+      const length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1
+      normal[i] /= length
+      normal[i + 1] /= length
+      normal[i + 2] /= length
+    }
+    g.setAttribute('normal', new T.BufferAttribute(normal, 3))
+    // The wind parameters let the vertex shader bend the foliage.
+    if (this.wind.length === this.pos.length) {
+      g.setAttribute('aWind', new T.BufferAttribute(new Float32Array(this.wind), 2))
+    }
     g.computeBoundingSphere()
     const mesh = new T.Mesh(g, mat)
     mesh.name = name
@@ -195,13 +274,55 @@ function landmark(far, lit, trees, solid) {
 
 export class City {
   blocks = []
+  // Tracks the wetness already applied so the surface response only
+  // touches the materials when the film actually changes.
+  wet = -1
+  // The uniform that carries the wind strength into the foliage shader.
+  windStrength = uniform(0.3)
   constructor(scene, addBox) {
     this.scene = scene
     this.solid = addBox
     const map = cityAtlas(seeded(city.seed))
-    this.lit = new T.MeshBasicMaterial({ map, vertexColors: true })
-    this.signs = new T.MeshBasicMaterial({ map, vertexColors: true })
-    this.plants = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.47 })
+    // The city is lit for real. Buildings take a dry masonry response, shop
+    // fronts stay self-luminous at night, and foliage keeps its cutout edge.
+    this.lit = new T.MeshStandardMaterial({
+      map,
+      vertexColors: true,
+      roughness: 0.93,
+      metalness: 0.02,
+      envMapIntensity: 0.34,
+    })
+    this.signs = new T.MeshStandardMaterial({
+      map,
+      vertexColors: true,
+      roughness: 0.58,
+      metalness: 0.04,
+      emissiveMap: map,
+      emissive: new T.Color(0xffffff),
+      emissiveIntensity: 0.22,
+      envMapIntensity: 0.28,
+    })
+    this.plants = new T.MeshStandardMaterial({
+      map,
+      vertexColors: true,
+      side: T.DoubleSide,
+      alphaTest: 0.47,
+      roughness: 0.88,
+      metalness: 0,
+      envMapIntensity: 0.42,
+    })
+    // Wind bends the foliage. Each plant carries its own phase and its height
+    // above the trunk, so the canopy leans and recovers while the trunk stays
+    // planted. The sway grows with the square of the height, which curves the
+    // bend instead of shearing the card sideways.
+    const wind = attribute('aWind', 'vec2'),
+      strength = this.windStrength,
+      phase = wind.y,
+      reach = wind.x.mul(wind.x)
+    // A slow body lean plus a faster flutter on the leaves.
+    const gust = tslSin(time.mul(0.9).add(phase)).mul(0.62).add(tslSin(time.mul(2.7).add(phase.mul(1.7))).mul(0.38))
+    const sway = gust.mul(reach).mul(strength)
+    this.plants.positionNode = positionLocal.add(vec3(sway.mul(0.34), 0, sway.mul(0.2)))
     for (let x = -1520; x < 1600; x += 160)
       for (let z = -1520; z < 1120; z += 160) {
         if (
@@ -530,13 +651,45 @@ export class City {
     if (near.idx.length) block.near = near.build(this.scene, this.lit, 'Street details')
     if (lit.idx.length) block.lit = lit.build(this.scene, this.signs, 'Shop signs')
     if (trees.idx.length) block.trees = trees.build(this.scene, this.plants, 'Vegetation and cutouts')
+    // Lit surfaces now take part in the shadow map, so the street receives
+    // the shadows the buildings and the trees throw across it.
+    for (const mesh of [block.far, block.near, block.lit, block.trees]) {
+      if (mesh) mesh.receiveShadow = true
+    }
     this.blocks.push(block)
   }
-  update(x, z, time, night, quality = 1, cover = 0.15) {
+  update(x, z, time, night, quality = 1, cover = 0.15, wet = 0, wind = 0.3) {
     const sun = (1 - night) * (1 - 0.61 * cover)
-    this.lit.color.setRGB(0.095 + sun, 0.12 + sun * 0.98, 0.19 + sun * 0.93)
+    // Drive the foliage sway from the current wind.
+    this.windStrength.value = wind
+    // The sun and sky now light the city directly, so these tints only carry
+    // the residual ambient mood. Keep them close to neutral or the masonry
+    // would drift away from the atlas colours.
+    // Rain darkens and slicks every outdoor surface, so the wetness folds
+    // into the same tint rather than compounding frame after frame.
+    const dim = 1 - wet * 0.3
+    this.lit.color.setRGB(
+      (0.86 + sun * 0.16) * dim,
+      (0.88 + sun * 0.13) * dim,
+      (0.93 + sun * 0.09) * dim,
+    )
     this.signs.color.setScalar(0.96 + 0.48 * night - 0.23 * cover)
-    this.plants.color.setRGB(0.12 + sun, 0.16 + sun * 1.03, 0.21 + sun * 0.97)
+    this.plants.color.setRGB(
+      (0.84 + sun * 0.19) * (1 - wet * 0.26),
+      (0.9 + sun * 0.14) * (1 - wet * 0.26),
+      (0.84 + sun * 0.13) * (1 - wet * 0.26),
+    )
+    // Rain darkens and slicks every outdoor surface. Wet masonry and wet
+    // leaves both deepen in colour and gain a specular sheen.
+    if (wet !== this.wet) {
+      this.wet = wet
+      this.lit.roughness = 0.93 * (1 - wet * 0.55)
+      this.lit.envMapIntensity = 0.34 + wet * 0.5
+      this.signs.roughness = 0.58 * (1 - wet * 0.45)
+      this.signs.envMapIntensity = 0.28 + wet * 0.45
+      this.plants.roughness = 0.88 * (1 - wet * 0.42)
+      this.plants.envMapIntensity = 0.42 + wet * 0.4
+    }
     const far = (480 + quality * 178) ** 2,
       near = (235 + quality * 65) ** 2
     for (const b of this.blocks) {

@@ -97,3 +97,53 @@ test('Paint, rolling wheels, front steering and the driver’s forward view work
     }
   }
 })
+
+test('The right door, glass and trim swing clear of the sill, then close flush on all cars', (t) => {
+  for (const [i, car] of garage(t).entries()) {
+    const { name } = cars[i]
+    const body = car.root.children[0]
+    const hinge = body.getObjectByName('Driver door')
+    const panels = [...body.children.filter((o) => o.isMesh), hinge]
+    const ray = (y, z) => new Raycaster(new Vector3(0.68, y, z), new Vector3(1, 0, 0), 0, 0.47)
+    const update = (occupant) => {
+      car.update({}, step, false, 0, occupant)
+      car.root.updateMatrixWorld(true)
+      return new Box3().setFromObject(hinge, true).max.x
+    }
+    const closed = update(null)
+    for (const y of [0.38, 0.56, 0.72, 1]) {
+      const hits = ray(y, 0.1).intersectObject(hinge)
+      assert(
+        hits.some(({ object }) => object.material.transparent === (y === 1)),
+        name,
+      )
+    }
+    const halfway = update({ phase: 'exit', progress: 0.185, door: 0.5 })
+    const open = update({ phase: 'exit', progress: 0.5, door: 1 })
+    assert(closed < 1.2 && halfway > 1.43 && halfway < open && open > 1.95 && open < 2.06, name)
+    for (const z of [-0.22, 0, 0.2, 0.41]) {
+      for (const y of [0.34, 0.47, 0.62, 0.735, 0.86, 1]) {
+        assert.equal(ray(y, z).intersectObjects(panels).length, 0, name + ' obstruction at ' + [y, z])
+      }
+      assert(ray(0.24, z).intersectObjects(panels).length > 0, name + ' missing sill')
+    }
+    assert.equal(update({ phase: 'enter', progress: 0.815, door: 0.5 }), halfway, name)
+    assert.equal(update(null), closed, name)
+
+    const sidePanel = ray(0.56, 0.1)
+      .intersectObject(hinge)
+      .find(({ object }) => object.material.isMeshPhysicalMaterial)
+    const skin = sidePanel.object.geometry.attributes.position.array
+    const rest = skin.slice()
+    car.update(
+      { damage: 0.5, collision: { age: 1 }, panels: { front: 0, rear: 0, right: 0.5, left: 0 } },
+      step,
+    )
+    assert(
+      skin.some((value, k) => k % 3 === 0 && value < rest[k] - 0.04),
+      name + ' side impact',
+    )
+    update(null)
+    assert.deepEqual(skin, rest, name + ' door repair')
+  }
+})

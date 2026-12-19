@@ -2,6 +2,7 @@ import * as T from 'three'
 import { City } from './world/City.js'
 import { Roads } from './world/Roads.js'
 import { Life } from './world/Life.js'
+import { ParkingDriver } from './world/ParkingDriver.js'
 import { Sky } from './world/Sky.js'
 import { Effects } from './core/Effects.js'
 import { startRenderer, shadow } from './core/Renderer.js'
@@ -54,6 +55,7 @@ async function init() {
     life=g.life=new Life(region,world.add)
   }
   g.loadWorld()
+  g.parkingDriver = new ParkingDriver(scene)
   const sky = (g.sky = new Sky(scene, () => g.sound.thunder()))
   const fx = (g.fx = new Effects(scene)),
     markers = new Markers(scene),
@@ -155,10 +157,11 @@ async function init() {
     for (const o of garage.values()) o.root.visible = o === car && !tour
     car.setPaint(player.colors[index])
     pose(car.root, actor)
-    car.update(actor, motion, !home && opt.cam === 2, sky.night)
-    const vehicles = g.race ? g.race.rivals : life.traffic
-    rig.update(camera, world, actor, car, home && mode !== 'garage' ? 'home' : mode, opt, dt, g.time, vehicles)
-    const { x, z } = tour ? camera.position : actor
+    const walker = home || tour ? null : g.walker
+    car.update(actor, motion, !home && !walker && opt.cam === 2, sky.night, walker, sky.wet)
+    const vehicles = g.race ? g.race.rivals : g.traffic
+    rig.update(camera, world, actor, car, home && mode !== 'garage' ? 'home' : mode, opt, dt, g.time, vehicles, walker)
+    const { x, z } = tour ? camera.position : walker || actor
     sky.update(
       home && opt.weather === -1 && g.clock === 0 ? 0 : dt,
       g.time,
@@ -168,14 +171,15 @@ async function init() {
       g.hour,
       q,
     )
-    fx.lights(actor, sky, tour ? camera.position : null)
-    city.update(x, z, g.time, sky.night, q, sky.cover)
+    fx.lights(actor, sky, tour ? camera.position : null, walker, g.time, q)
+    city.update(x, z, g.time, sky.night, q, sky.cover, sky.wet, sky.wind)
     const moisture = home && opt.weather === -1 ? Math.max(0.32, sky.wet) : sky.wet
     const reflect = opt.reflections && moisture > 0.015 && !safe && (adaptive > 0.64 || home) && !tour
     roads.update(x, z, g.time, moisture, reflect, sky.night)
-    life.update(x, z, g.time, sky.night, q, !g.race)
+    life.update(x, z, g.time, sky.night, q, !g.race, walker, sky.wet)
+    g.parkingDriver.update(x, z, motion, sky.night, !home && !tour && !g.race)
     markers.update(g.race, motion, !home && !tour, sky.night)
-    g.sound.update(s, opt, sky.rain, life.train, parking(x, z) || tunnel(x, z), drive)
+    g.sound.update(s, opt, sky.rain, life.train, parking(x, z) || tunnel(x, z), drive, walker)
     try {
       fx.render(renderer, camera, q, home, s.speed)
     } catch (e) {

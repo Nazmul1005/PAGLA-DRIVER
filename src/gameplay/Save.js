@@ -54,6 +54,10 @@ function preferences(saved) {
     if (typeof code === 'string' && /^(Key[A-Z]|Digit[0-9]|Space|Shift(Left|Right))$/.test(code))
       keys[action] = code
   }
+  // Leave a previously assigned F key intact when upgrading an older save.
+  if (!saved?.keys?.vehicle && Object.values(keys).filter(k => k === defaults.vehicle).length > 1) {
+    keys.vehicle = Array.from('FXVQZITUPOLKJHNGMBY', c => 'Key' + c).find(k => !Object.values(keys).includes(k))
+  }
   // A partial remap must not make another action unreachable.
   if (new Set(Object.values(keys)).size === Object.keys(keys).length) opt.keys = keys
   return opt

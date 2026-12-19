@@ -3,7 +3,88 @@ import { clamp } from '../world/Layout.js'
 // Half-extents in meters including the low front splitter and rear diffuser.
 const width = 1.04, length = 2.34, radius = Math.hypot(width, length)
 export { width as halfWidth, length as halfLength }
+export const pedestrianRadius = 0.35
 const edge = (u) => Math.abs(u) < 0.025 ? 0 : Math.sign(u)
+
+// Distance from a point to the player's oriented footprint, used on arrival
+// and to re-arm dialogue only after the car has left the walker.
+export function pedestrianGap(s, person) {
+  const a = Math.cos(s.yaw), b = Math.sin(s.yaw)
+  const dx = person.x - s.x, dz = person.z - s.z
+  const x = Math.max(0, Math.abs(dx * a + dz * b) - width)
+  const z = Math.max(0, Math.abs(dz * a - dx * b) - length)
+  return Math.hypot(x, z) - pedestrianRadius
+}
+
+// Sweep a circle past the car in chassis coordinates. At top speed the
+// bumper travels farther than a walker's diameter in a single step.
+export function resolvePedestrians(s, people, oldX, oldZ, oldYaw) {
+  if (s.pedestrianContact && pedestrianGap(s, s.pedestrianContact) > 0.35) s.pedestrianContact = null
+  if (!people.length) return
+  const cos = Math.cos(oldYaw), sin = Math.sin(oldYaw)
+  const a = Math.cos(s.yaw), b = Math.sin(s.yaw)
+  for (const person of people) {
+    const dx = person.x - s.x, dz = person.z - s.z
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue
+    const x = (person.x - oldX) * cos + (person.z - oldZ) * sin
+    const z = (person.z - oldZ) * cos - (person.x - oldX) * sin
+    const vx = dx * a + dz * b - x, vz = dz * a - dx * b - z
+    let t = 0
+    // Advance to the nearest supporting plane. Repeat around rounded corners.
+    for (let i = 0; i < 8 && t <= 1; i++) {
+      const right = x + vx * t, rear = z + vz * t
+      let nx = right - clamp(right, -width, width), nz = rear - clamp(rear, -length, length)
+      let distance = Math.hypot(nx, nz)
+      if (distance > 0) {
+        nx /= distance
+        nz /= distance
+      } else {
+        // An initial overlap (e.g. a change in crowd density) needs a way out.
+        const side = Math.abs(right) - width, end = Math.abs(rear) - length
+        if (side > end) nx = right < 0 ? -1 : 1
+        else nz = rear < 0 ? -1 : 1
+        distance = Math.max(side, end)
+      }
+      const approach = -(vx * nx + vz * nz), gap = distance - pedestrianRadius
+      if (gap > 0.00001) {
+        if (approach <= 0) break
+        t += gap / approach
+        continue
+      }
+      const depth = approach * (1 - t) - gap
+      if (depth <= 0) break
+      s.x -= (depth + 0.0001) * (nx * a - nz * b)
+      s.z -= (depth + 0.0001) * (nx * b + nz * a)
+      // Stop the closing motion, leaving the car free to slide or back off.
+      // A pedestrian bump gets a small recoil without metal sparks or dents.
+      const closing = s.side * nx - s.speed * nz
+      const turn = s.omega * (right * nz - rear * nx)
+      if (closing > 0) {
+        const change = closing + Math.min(1.6, Math.max(0, closing - 2) * 0.09)
+        s.side -= change * nx
+        s.speed += change * nz
+      }
+      if (turn > 0) s.omega = 0
+      const speed = closing + turn
+      if (speed > 0.35 && person !== s.pedestrianContact) {
+        s.pedestrianContact = person
+        s.pedestrianHit = { person, change: speed }
+        s.impact = Math.max(s.impact, speed)
+        s.pitch = clamp(s.pitch + nz * Math.min(0.07, speed * 0.004), -0.105, 0.105)
+        s.roll = clamp(s.roll - nx * Math.min(0.08, speed * 0.006), -0.145, 0.145)
+      }
+      break
+    }
+  }
+  // A second corner can deflect the car back into the first walker. Keep
+  // the last clear pose if there is no room for that sideways movement.
+  if (s.pedestrianHit && people.length > 1 && people.some(p => pedestrianGap(s, p) < 0)) {
+    s.x = oldX
+    s.z = oldZ
+    s.yaw = oldYaw
+    s.speed = s.side = s.omega = 0
+  }
+}
 
 // Check a recovered or returning car’s projected footprint against
 // walls and the space each vehicle will sweep out over the next second.
