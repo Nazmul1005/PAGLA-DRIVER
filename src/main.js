@@ -6,6 +6,7 @@ import { ParkingDriver } from './world/ParkingDriver.js'
 import { Sky } from './world/Sky.js'
 import { Effects } from './core/Effects.js'
 import { startRenderer, shadow } from './core/Renderer.js'
+import { FrameBudget, renderSize } from './core/Performance.js'
 import { pose } from './core/Camera.js'
 import { Game } from './core/Game.js'
 import { Markers } from './gameplay/Markers.js'
@@ -61,6 +62,7 @@ async function init() {
     markers = new Markers(scene),
     garage = new Map()
   if (params.has('debug')) window.paglaDriver = g
+  const budget = new FrameBudget()
   let renderer,
     adaptive = 1,
     sample = 0,
@@ -69,18 +71,13 @@ async function init() {
     changing = false,
     safe = false
   function resize() {
-    const { resolution, scale, quality, shadows } = g.opt
-    const requested =
-      (resolution ? resolution / Math.max(1, innerHeight) : Math.min(1.5, devicePixelRatio)) *
-      scale *
-      adaptive *
-      (quality === 0 ? 0.77 : 1)
-    const ratio = Math.min(requested, 4096 / Math.max(1, innerWidth), 3072 / Math.max(1, innerHeight))
+    const { shadows } = g.opt
+    const size = renderSize(innerWidth, innerHeight, devicePixelRatio, g.opt, adaptive)
     camera.aspect = Math.max(1, innerWidth) / Math.max(1, innerHeight)
     camera.updateProjectionMatrix()
     renderer.setSize(
-      Math.max(1, Math.round(innerWidth * ratio)),
-      Math.max(1, Math.round(innerHeight * ratio)),
+      size.width,
+      size.height,
       false,
     )
     const shadowsOn = shadows && !safe
@@ -98,10 +95,14 @@ async function init() {
     renderer.shadowMap.type = T.PCFShadowMap
   }
   g.resize = () => {
-    adaptive = 1
+    adaptive = budget.reset()
     resize()
   }
   window.addEventListener('resize', g.resize)
+  document.addEventListener('visibilitychange', () => {
+    prev = performance.now()
+    budget.resetWindow()
+  })
   async function bind(gl) {
     changing = true
     renderer = g.renderer = await startRenderer(gl)
@@ -131,7 +132,7 @@ async function init() {
   g.start()
   function frame(now) {
     requestAnimationFrame(frame)
-    if (changing || document.hidden) return
+    if (changing || document.hidden) { prev = now; return }
     const elapsed = (now - prev) * 0.001,
       dt = clamp(elapsed, 0, 0.125)
     prev = now
@@ -190,16 +191,13 @@ async function init() {
     g.draws = renderer.info.render.drawCalls
     g.ui.update()
     boot.hidden = true
+    // Keep a fixed render size when comparing builds with the profiling tool.
+    const next = params.has('debug') && params.has('benchmark') ? adaptive : budget.sample(elapsed)
+    if (next !== adaptive) { adaptive = next; resize() }
     if (++sample > 60) {
-      const next =
-        drive || tour ? clamp(adaptive + (secs > 1.54 ? -0.12 : secs < 1.08 ? 0.04 : 0), 0.56, 1) : 1
       g.fps = Math.round(60 / Math.max(0.01, secs))
       sample = 0
       secs = 0
-      if (next !== adaptive) {
-        adaptive = next
-        resize()
-      }
     } else secs += elapsed
   }
   requestAnimationFrame(frame)

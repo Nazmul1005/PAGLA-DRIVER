@@ -131,7 +131,7 @@ const html = template
   })
 await mkdir(dest + '/fonts', { recursive: true })
 await cp('site/media', dest + '/media', { recursive: true })
-for (const f of ['site.js', 'mark.svg']) await copyFile('site/' + f, dest + '/' + f)
+for (const f of ['site.js', 'mark.svg', '_headers']) await copyFile('site/' + f, dest + '/' + f)
 for (const f of ['highlights.mp4', 'highlights.jpg', 'bangladesh.jpg'])
   await copyFile('docs/showcase/' + f, dest + '/media/' + (f === 'bangladesh.jpg' ? 'cover.jpg' : f))
 for (const [face, subset, file] of [

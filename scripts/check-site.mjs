@@ -217,7 +217,9 @@ try {
   console.log('Offline game matches the build')
 
   await page.locator('.hero a[href="PAGLA-DRIVER.html"]:not([download])').click()
-  await page.waitForURL(new URL(game, url).href)
+  const gameURL = new URL(game, url)
+  await page.waitForURL(location => location.origin === gameURL.origin &&
+    [gameURL.pathname, gameURL.pathname.replace(/\.html$/, '')].includes(location.pathname))
   await page.waitForSelector('body[data-mode="home"] #view canvas', { timeout: 60000 })
   await page.locator('#boot').waitFor({ state: 'hidden', timeout: 60000 })
   await page.bringToFront()

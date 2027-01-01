@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pagla-driver",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./artifacts/pages",
+    "html_handling": "auto-trailing-slash"
+  }
+}

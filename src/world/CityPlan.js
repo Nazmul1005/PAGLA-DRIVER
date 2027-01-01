@@ -65,7 +65,9 @@ export function cityPlan(city) {
     })
     const distances = [0]
     for (let i = 1; i < points.length; i++) distances.push(distances.at(-1) + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
-    const e = { id: edges.length, a, b, width, original, points, distances, length: distances.at(-1), arterial: width >= 30 }
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+    for (const [x, z] of points) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, z); bottom = Math.max(bottom, z) }
+    const e = { id: edges.length, a, b, width, original, points, distances, length: distances.at(-1), arterial: width >= 30, bounds: { left, right, top, bottom } }
     edges.push(e); a.links.push(e); b.links.push(e)
     for (let i = 1; i < points.length; i++) {
       const p = points[i - 1], q = points[i], margin = width / 2 + 24

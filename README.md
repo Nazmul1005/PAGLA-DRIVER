@@ -137,7 +137,7 @@ The game uses the browser's localStorage key `pagla-driver.1` for the profile, g
 
 ## Graphics and sound
 
-Choose **Settings** to see the active graphics backend. Balanced is the default. Performance reduces resolution, animation radius and particle count. Cinematic adds bloom, approximate screen-space ambient occlusion, distance blur on the menu and garage, and a speed-dependent radial blur on the road. Use a lower render scale or turn off road reflections and shadow maps if driving is choppy. Window resolution follows the viewport with a device pixel ratio cap of 1.5. Fixed choices set a target vertical resolution before render scale and adaptation. Render size is capped at 4096 × 3072.
+Choose **Settings** to see the active graphics backend. Balanced is the default. Performance reduces resolution, animation radius and particle count. Cinematic adds bloom, approximate screen-space ambient occlusion, distance blur on the menu and garage, and a speed-dependent radial blur on the road. Use a lower render scale or turn off road reflections and shadow maps if driving is choppy. Window resolution follows the viewport shape with a pixel budget of 720p for Performance, 1080p for Balanced and 1440p for Cinematic, before render scale and adaptation. This keeps high DPI Windows displays from silently multiplying the rendering work. Fixed resolution choices remain available. Render size is capped at 4096 × 3072.
 
 Weather cycles through clear, cloudy, light rain, heavy rain, thunderstorms and fog. Rain wets the road and changes grip. Under Dynamic, a weather stage lasts about 82 seconds and a full day lasts about 15 minutes of active play. Individual settings allow fixed weather and time. **Storm includes flashing lightning.** Choose Clear to avoid dynamic flashes.
 
@@ -166,6 +166,10 @@ node scripts/check.mjs gpu lap
 node scripts/check.mjs gpu scenes
 ```
 
+### Cloudflare deployment
+
+Follow [DEPLOYMENT.md](DEPLOYMENT.md) to connect this repository to Cloudflare. The checked-in configuration deploys the existing game and showcase as static assets. Use `npm run build:cloudflare` as the build command and `npm run deploy:cloudflare` as the deploy command. The build runs the tests and validates the upload before deployment. Subsequent pushes to `main` rebuild through the GitHub connection.
+
 ### GitHub Pages
 
 After visual changes, run `npm run showcase` to rebuild the game and record the reel, eight division videos, posters, gallery, car photos and README animation. Recording needs Playwright Chromium with graphics acceleration, FFmpeg with libx264, and the WebP tools `cwebp` and `img2webp`. The script uses a fresh offline profile. It saves intermediate frames in `artifacts/showcase-frames/` and records the game checksum in `site/capture.sha256`. Use `node scripts/showcase.mjs --preview` for sample frames or `node scripts/showcase.mjs --encode` to re-encode an existing capture of the same build.
@@ -180,4 +184,4 @@ The optional race sweep runs 3,840 simulations with recovery after a prolonged s
 
 The GPU checks require a usable WebGPU adapter. The metal option runs full Chromium with WebGL2 and requests Metal on macOS. For a software WebGL2 check run `npm run test:browser`. Software rendering can be slow. Use `CHROMIUM_PATH` for an installed Chromium executable. Screenshots go to `artifacts/pagla-driver/` under the graphics backend name. Run suite, travel, lap and scenes as separate invocations so each starts with a fresh browser profile. Append `?debug=1` to the game address to inspect `window.paglaDriver` in developer tools.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation, test coverage, trade-offs and performance measurements.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation and test coverage, and [the performance comparison](docs/performance.md) for the CPU-throttled optimisation measurements. Run `npm run perf -- --cpu 4` to repeat the measurements, or add `--adaptive` to include automatic resolution changes.

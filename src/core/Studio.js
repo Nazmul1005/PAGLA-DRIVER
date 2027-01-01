@@ -11,6 +11,18 @@ import * as T from 'three'
 
 const WIDTH = 256,
   HEIGHT = 128
+// The sample directions and vertical blends never change with the weather.
+const directions = new Float32Array(WIDTH * HEIGHT * 4)
+for (let y = 0; y < HEIGHT; y++) {
+  const phi = y / (HEIGHT - 1) * Math.PI, up = Math.cos(phi), radius = Math.sin(phi)
+  for (let x = 0; x < WIDTH; x++) {
+    const i = (y * WIDTH + x) * 4, theta = x / WIDTH * Math.PI * 2
+    directions[i] = radius * Math.sin(theta)
+    directions[i + 1] = up
+    directions[i + 2] = radius * Math.cos(theta)
+    directions[i + 3] = Math.abs(up) ** (up >= 0 ? 0.62 : 0.5)
+  }
+}
 
 const zenith = new T.Color(),
   horizon = new T.Color(),
@@ -28,7 +40,7 @@ export function studio(scene) {
   map.needsUpdate = true
   scene.environment = map
 
-  let last = -1
+  let last = -Infinity, state = null
 
   function write(x, y, r, g, b) {
     const o = 4 * (y * WIDTH + x)
@@ -59,22 +71,17 @@ export function studio(scene) {
     ground.lerp(tint.setHex(0x3d4148), cover * 0.7)
 
     for (let y = 0; y < HEIGHT; y++) {
-      const phi = (y / (HEIGHT - 1)) * Math.PI,
-        cosPhi = Math.cos(phi),
-        sinPhi = Math.sin(phi)
       for (let x = 0; x < WIDTH; x++) {
-        const theta = (x / WIDTH) * Math.PI * 2
-        const dirX = sinPhi * Math.sin(theta),
-          dirY = cosPhi,
-          dirZ = sinPhi * Math.cos(theta)
+        const i = (y * WIDTH + x) * 4
+        const dirX = directions[i], dirY = directions[i + 1], dirZ = directions[i + 2]
         let r, g, b
         if (dirY >= 0) {
-          const k = Math.pow(dirY, 0.62)
+          const k = directions[i + 3]
           r = horizon.r + (zenith.r - horizon.r) * k
           g = horizon.g + (zenith.g - horizon.g) * k
           b = horizon.b + (zenith.b - horizon.b) * k
         } else {
-          const k = Math.pow(-dirY, 0.5)
+          const k = directions[i + 3]
           r = horizon.r + (ground.r - horizon.r) * k
           g = horizon.g + (ground.g - horizon.g) * k
           b = horizon.b + (ground.b - horizon.b) * k
@@ -83,24 +90,22 @@ export function studio(scene) {
         // across the bonnet as the car turns.
         const align = dirX * sun.x + dirY * sun.y + dirZ * sun.z
         const disc = Math.max(0, align)
-        const aureole =
-          Math.pow(disc, 260) * 30 + Math.pow(disc, 16) * 1.6 + Math.pow(disc, 4) * 0.17
+        const d2 = disc * disc, d4 = d2 * d2, d8 = d4 * d4, d16 = d8 * d8
+        const d32 = d16 * d16, d64 = d32 * d32, d128 = d64 * d64
+        const aureole = d128 * d128 * d4 * 30 + d16 * 1.6 + d4 * 0.17
         const strength = aureole * (1 - cover * 0.88) * day
         r += strength
         g += strength * 0.82
         b += strength * 0.6
         // A soft moon glow keeps the night side of the car readable.
-        const moon = Math.pow(Math.max(0, -align), 70) * 0.55 * night
+        const m = Math.max(0, -align), m2 = m * m, m4 = m2 * m2, m8 = m4 * m4
+        const m16 = m8 * m8, m32 = m16 * m16
+        const moon = m32 * m32 * m4 * m2 * 0.55 * night
         r += moon * 0.62
         g += moon * 0.74
         b += moon
-        // Lightning lifts the whole sky for a moment.
-        if (sky.flash > 0.001) {
-          const lift = sky.flash * 0.5
-          r += lift
-          g += lift
-          b += lift * 1.1
-        }
+        // Fast lightning changes are already carried by the scene lights.
+        // They do not need another full environment convolution.
         write(x, y, Math.max(0, r), Math.max(0, g), Math.max(0, b))
       }
     }
@@ -124,13 +129,18 @@ export function studio(scene) {
     map.needsPMREMUpdate = true
   }
 
-  // Rebuild at a low rate. The sky moves slowly and the car only needs the
-  // broad shape of the environment to read correctly.
+  // Refilter only a visibly different sky. A fixed sky reuses its GPU texture
+  // indefinitely, and a moving day updates in small, bounded steps.
   function update(sky, time, quality = 1) {
-    const interval = quality >= 2 ? 0.14 : 0.38
-    if (time - last < interval) return
+    const { direction: d, night, cover } = sky
+    const interval = quality >= 2 ? 0.5 : quality === 0 ? 3 : 1.5
+    if (state && time >= last && time - last < interval) return
+    const threshold = quality >= 2 ? 0.012 : quality === 0 ? 0.05 : 0.025
+    if (state && time >= last && Math.abs(state.night - night) < 0.015 && Math.abs(state.cover - cover) < 0.025 &&
+        Math.hypot(state.x - d.x, state.y - d.y, state.z - d.z) < threshold) return
     last = time
     rebuild(sky)
+    state = { x: d.x, y: d.y, z: d.z, night, cover }
   }
 
   return { map, update, rebuild }

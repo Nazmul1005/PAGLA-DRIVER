@@ -113,7 +113,7 @@ export class Interface {
       g.opt[el.name] = el.type === 'checkbox' ? el.checked : +el.value
       if (el.type === 'range') el.nextElementSibling.textContent = el.value
       g.persist()
-      g.resize()
+      if (['quality', 'resolution', 'scale', 'shadows'].includes(el.name)) g.resize()
     })
     ui.addEventListener('pointerover', (e) => {
       const b = e.target.closest('nav button')

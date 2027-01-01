@@ -28,7 +28,8 @@ function roads(c, x, z, r, full) {
   for (let u = MAP_RADIUS; u >= -MAP_RADIUS; u -= 64) c.lineTo(u, plan.bank(u) + plan.riverWidth(u))
   c.closePath(); c.fillStyle = '#0e2142'; c.fill()
   for (const e of plan.additions) {
-    if (!full && Math.min(...e.points.map(p => Math.hypot(p[0] - x, p[1] - z))) > r + e.length) continue
+    const b = e.bounds, margin = r + e.width / 2
+    if (!full && (b.right < x - margin || b.left > x + margin || b.bottom < z - margin || b.top > z + margin)) continue
     c.beginPath(); e.points.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p))
     c.strokeStyle = e.arterial ? '#829cbd' : '#526684'; c.lineWidth = e.width * (full ? 0.64 : 0.85); c.stroke()
   }

@@ -1,0 +1,47 @@
+# Deploy PAGLA DRIVER from GitHub to Cloudflare
+
+The repository includes a Workers Static Assets configuration. The deployed
+game needs no application server, database, paid compute or runtime secrets.
+The source ZIP stays on GitHub; the playable game and showcase are deployed.
+
+## Connect the repository
+
+1. Sign in to the Cloudflare dashboard and open **Workers & Pages**.
+2. Choose **Create application**, then the option to import a Git repository.
+3. Connect GitHub and grant access to **Nazmul1005/PAGLA-DRIVER**.
+4. Select that repository and use these settings:
+
+| Setting | Value |
+| --- | --- |
+| Worker name | `pagla-driver` |
+| Production branch | `main` |
+| Root directory | Repository root |
+| Build command | `npm run build:cloudflare` |
+| Deploy command | `npm run deploy:cloudflare` |
+| Static assets directory, if requested | `artifacts/pages` |
+
+The Node.js version is selected by `.node-version`. Cloudflare installs the
+locked npm dependencies, runs the tests, builds the game and showcase, then
+deploys the configured assets. The build checks the per-file upload limit
+and confirms that the deployed HTML matches the current game.
+
+5. Choose **Deploy**. Cloudflare asks for GitHub access only during account
+   connection; no API token needs to be committed to the repository.
+6. Copy the resulting `workers.dev` address and share it. Future pushes to
+   `main` trigger another build through the GitHub connection.
+
+## Verify a deployment
+
+Run `node scripts/check-site.mjs DEPLOYED_URL` with the full deployed address.
+This checks the desktop and mobile showcase layouts, gallery, videos,
+downloaded game bytes, game launch and keyboard acceleration.
+
+Cloudflare serves the showcase at the root and redirects the game to its
+canonical extensionless URL. The existing Play and Download links keep
+working, and downloads retain the `.html` filename. HTML is revalidated on future visits, while fonts and
+media can be cached. Each host has separate browser saves; changing the
+public address does not transfer progress from GitHub Pages.
+
+For local checks, run `npm run build:cloudflare`, then
+`npm run preview:cloudflare`. An authenticated maintainer can also run
+`npm run deploy:cloudflare` manually.
