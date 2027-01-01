@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pagla-driver",
   "compatibility_date": "2026-12-01",
+  "build": {
+    "command": "npm run build:cloudflare"
+  },
   "assets": {
     "directory": "./artifacts/pages",
     "html_handling": "auto-trailing-slash"

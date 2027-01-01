@@ -168,7 +168,7 @@ node scripts/check.mjs gpu scenes
 
 ### Cloudflare deployment
 
-Follow [DEPLOYMENT.md](DEPLOYMENT.md) to connect this repository to Cloudflare. The checked-in configuration deploys the existing game and showcase as static assets. Use `npm run build:cloudflare` as the build command and `npm run deploy:cloudflare` as the deploy command. The build runs the tests and validates the upload before deployment. Subsequent pushes to `main` rebuild through the GitHub connection.
+Follow [DEPLOYMENT.md](DEPLOYMENT.md) to connect this repository to Cloudflare. The checked-in configuration deploys the existing game and showcase as static assets. Use `npm run build` as the build command and `npm run deploy:cloudflare` as the deploy command. Wrangler automatically runs the full `build:cloudflare` build, including tests, showcase generation and upload validation. The dashboard's default `npx wrangler deploy` also works. Subsequent pushes to `main` rebuild through the GitHub connection.
 
 ### GitHub Pages
 

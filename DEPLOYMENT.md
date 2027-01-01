@@ -16,19 +16,27 @@ The source ZIP stays on GitHub; the playable game and showcase are deployed.
 | Worker name | `pagla-driver` |
 | Production branch | `main` |
 | Root directory | Repository root |
-| Build command | `npm run build:cloudflare` |
+| Build command | `npm run build` |
 | Deploy command | `npm run deploy:cloudflare` |
 | Static assets directory, if requested | `artifacts/pages` |
 
 The Node.js version is selected by `.node-version`. Cloudflare installs the
-locked npm dependencies, runs the tests, builds the game and showcase, then
-deploys the configured assets. The build checks the per-file upload limit
-and confirms that the deployed HTML matches the current game.
+locked npm dependencies. Wrangler then runs `npm run build:cloudflare` through
+the checked-in custom build configuration: tests, game and showcase generation,
+and upload validation all run before deployment. This also works with the
+dashboard's default deploy command, `npx wrangler deploy`. The build checks the
+per-file upload limit and confirms that the deployed HTML matches the current
+game.
 
 5. Choose **Deploy**. Cloudflare asks for GitHub access only during account
    connection; no API token needs to be committed to the repository.
 6. Copy the resulting `workers.dev` address and share it. Future pushes to
    `main` trigger another build through the GitHub connection.
+
+If an earlier build failed while deploying because `artifacts/pages` did not
+exist, deploy the latest `main` commit. The Wrangler custom build now creates
+that directory even when the dashboard build command is `npm run build`. A
+retry of an older commit still uses the configuration from that older commit.
 
 ## Verify a deployment
 
