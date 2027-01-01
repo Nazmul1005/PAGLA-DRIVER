@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene, Vector3 } from 'three'
+import { Scene, Vector3, Mesh, PlaneGeometry, MeshBasicMaterial, Texture, WebGLRenderTarget } from 'three'
 import { FrameBudget, renderSize } from '../src/core/Performance.js'
 import { studio } from '../src/core/Studio.js'
-import { touchDevice } from '../src/core/Device.js'
+import { touchDevice, mobileProfile } from '../src/core/Device.js'
+import { textureDetail } from '../src/core/Renderer.js'
 
 test('Touch detection supports phones and explicit mobile play without changing desktop defaults', () => {
   assert.equal(touchDevice({}), false)
@@ -12,19 +13,89 @@ test('Touch detection supports phones and explicit mobile play without changing 
   assert.equal(touchDevice({ location: { search: '?touch=0' } }), false)
 })
 
-test('Mobile automatic resolution avoids high DPI supersampling and stays within its pixel budget', () => {
+test('Phone capabilities select a sharp starting resolution without requiring optional browser hints', () => {
+  assert.equal(mobileProfile({}).tier, 'standard')
+  assert.equal(mobileProfile({ navigator: { hardwareConcurrency: 6 } }).tier, 'standard')
+  assert.equal(mobileProfile({ navigator: { hardwareConcurrency: 2 } }).tier, 'light')
+  assert.equal(mobileProfile({ navigator: { hardwareConcurrency: 8, deviceMemory: 2 } }).tier, 'light')
+  assert.equal(mobileProfile({ navigator: { hardwareConcurrency: 8, deviceMemory: 4 } }).tier, 'standard')
+  assert.equal(mobileProfile({ navigator: { hardwareConcurrency: 8, deviceMemory: 8 } }).tier, 'high')
+  assert.equal(mobileProfile({ navigator: { hardwareConcurrency: 8 } }).tier, 'high')
+})
+
+test('Automatic phone resolution uses display density, bounds GPU work and preserves detail under load', () => {
   const opt = { quality: 0, resolution: 0, scale: 1 }
-  for (const [w, h] of [[390, 844], [844, 390], [1024, 1366], [2560, 1600]]) {
-    const size = renderSize(w, h, 3, opt, 1, true)
-    assert(size.width <= w && size.height <= h)
-    assert(size.width * size.height <= 960 * 540 + 1200)
-    const reduced = renderSize(w, h, 3, opt, 0.5, true)
-    assert(reduced.width <= size.width * 0.5 + 1)
-    assert(reduced.height <= size.height * 0.5 + 1)
+  const profiles = [{}, { navigator: { hardwareConcurrency: 2 } },
+    { navigator: { hardwareConcurrency: 8, deviceMemory: 8 } }].map(mobileProfile)
+  for (const device of profiles) {
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 1366], [2560, 1600]]) {
+      const size = renderSize(w, h, 3, opt, 1, device)
+      assert(size.width <= w * device.dpr + 1 && size.height <= h * device.dpr + 1)
+      assert(size.width * size.height <= device.pixels + 3000)
+      assert(Math.abs(size.width / size.height - w / h) < 0.003)
+      const reduced = renderSize(w, h, 3, opt, 0.5, device)
+      assert(reduced.width >= Math.min(w, size.width) && reduced.height >= Math.min(h, size.height))
+      assert(reduced.width <= size.width && reduced.height <= size.height)
+    }
   }
-  assert.deepEqual(renderSize(390, 844, 3, opt, 1, true), { width: 390, height: 844 })
+  assert.deepEqual(renderSize(390, 844, 3, opt, 1, profiles[0]), { width: 780, height: 1688 })
+  assert.deepEqual(renderSize(390, 844, 3, opt, 1, profiles[1]), { width: 585, height: 1266 })
+  assert.deepEqual(renderSize(390, 844, 3, opt, 1, profiles[2]), { width: 975, height: 2110 })
+  assert.deepEqual(renderSize(390, 844, 1, opt, 1, profiles[2]), { width: 390, height: 844 })
+  assert.deepEqual(renderSize(390, 844, 3, { ...opt, resolution: 720 }, 1, true),
+    { width: 720, height: 1558 }, 'fixed mobile resolutions use the short edge in portrait')
   assert.deepEqual(renderSize(844, 390, 3, { ...opt, resolution: 720 }, 1, true),
     { width: 1558, height: 720 }, 'explicit player resolution remains available')
+  assert.deepEqual(renderSize(390, 844, 3, { ...opt, scale: 0.5 }, 1, profiles[0]),
+    { width: 390, height: 844 }, 'explicit render scale remains available')
+})
+
+test('Maximum clarity holds its resolution while battery saver opts into lower density', () => {
+  const opt = { quality: 0, resolution: 0, scale: 1, clarity: 1 }
+  const device = mobileProfile({})
+  const maximum = renderSize(390, 844, 3, opt, 1, device)
+  assert.deepEqual(maximum, { width: 1170, height: 2532 })
+  assert.deepEqual(renderSize(390, 844, 3, opt, 0.5, device), maximum)
+  assert.deepEqual(renderSize(390, 844, 3, { ...opt, clarity: 2 }, 1, device),
+    { width: 390, height: 844 })
+  const tablet = renderSize(2048, 2732, 3, opt, 1, device)
+  assert(tablet.width * tablet.height < 2560 * 1440 + 3000)
+})
+
+test('Mobile adaptation accepts stable 30 FPS, ignores startup and restores resolution with headroom', () => {
+  const budget = new FrameBudget(true)
+  for (let i = 0; i < 120; i++) budget.sample(1 / 30)
+  assert.equal(budget.scale, 1, 'steady 30 FPS must not make the image blurry')
+  for (let i = 0; i < 150; i++) budget.sample(1 / 20)
+  assert.equal(budget.scale, 0.7, 'sustained overload has a bounded reduction')
+  for (let i = 0; i < 180; i++) budget.sample(1 / 30)
+  assert.equal(budget.scale, 0.7, 'stable 30 FPS does not keep reducing resolution')
+  for (let i = 0; i < 480; i++) budget.sample(1 / 60)
+  assert(budget.scale > 0.7)
+  budget.reset()
+  for (let i = 0; i < 20; i++) budget.sample(0.1)
+  assert.equal(budget.scale, 1, 'startup compilation receives a warmup period')
+})
+
+test('Texture filtering sharpens shared mipmapped surfaces and preserves render targets', () => {
+  const scene = new Scene(), texture = new Texture(), flat = new Texture()
+  flat.generateMipmaps = false
+  const target = new WebGLRenderTarget(8, 8)
+  const material = new MeshBasicMaterial({ map: texture, alphaMap: flat })
+  const second = new MeshBasicMaterial({ map: target.texture })
+  const geometry = new PlaneGeometry()
+  scene.add(new Mesh(geometry, [material, second]), new Mesh(geometry, material))
+  const version = texture.version
+  textureDetail(scene, 8)
+  assert.equal(texture.anisotropy, 8)
+  assert.equal(texture.version, version + 1, 'shared textures are updated only once')
+  assert.equal(flat.anisotropy, 1)
+  assert.equal(target.texture.anisotropy, 1)
+  textureDetail(scene, 8)
+  assert.equal(texture.version, version + 1, 'unchanged filtering needs no new upload')
+  textureDetail(scene, 2)
+  assert.equal(texture.anisotropy, 2, 'filtering follows a lower backend limit on restart')
+  geometry.dispose(); material.dispose(); second.dispose(); texture.dispose(); flat.dispose(); target.dispose()
 })
 
 test('Automatic resolution bounds high DPI displays while preserving explicit player settings', () => {

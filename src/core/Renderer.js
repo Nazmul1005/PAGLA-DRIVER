@@ -1,20 +1,46 @@
 import * as T from 'three'
-export async function startRenderer(gl = false, mobile = false) {
+export async function startRenderer(gl = false) {
   const renderer = new T.WebGPURenderer({
     forceWebGL: gl || !navigator.gpu,
-    antialias: !mobile,
+    antialias: true,
     powerPreference: 'high-performance',
   })
   try {
     await renderer.init()
   } catch (e) {
-    if (!gl) return startRenderer(true, mobile)
+    if (!gl) return startRenderer(true)
     throw e
   }
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.07
   document.getElementById('view').replaceChildren(renderer.domElement)
   return renderer
+}
+// Preserve distant road markings and signs at oblique camera angles. Only
+// filter mipmapped surface textures; environment and render targets keep
+// their own sampling configuration. Run once per renderer/world/car load.
+export function textureDetail(root, maximum) {
+  const textures = new Set()
+  root.traverse((object) => {
+    const materials = Array.isArray(object.material) ? object.material : [object.material]
+    for (const material of materials) {
+      if (!material) continue
+      for (const value of Object.values(material))
+        if (
+          value?.isTexture &&
+          value.generateMipmaps &&
+          !value.isRenderTargetTexture &&
+          value.mapping === T.UVMapping
+        )
+          textures.add(value)
+    }
+  })
+  for (const map of textures) {
+    const anisotropy = Math.max(1, maximum)
+    if (map.anisotropy === anisotropy) continue
+    map.anisotropy = anisotropy
+    map.needsUpdate = true
+  }
 }
 export function shadow() {
   const canvas = document.createElement('canvas')

@@ -106,7 +106,9 @@ Two events are open at the start. Each first win unlocks another route until all
 
 **Mobile:** Choose **Play on mobile**, then **New Game**, **Continue** or **Free Roam**. Hold the left/right arrows to steer and **Accelerate** to drive; both work together. Hold **Brake / reverse** to stop, then back up. Hold **Handbrake** to drift. Tap **Start race** near an event, or **Events** elsewhere. **Pause**, **Map**, **Camera** and **Recover** stay on screen. Open **Pause → Garage** or **Pause → Change division** for the other menus. Tap **Get out** to walk, hold **Run** to move faster and drag the scene to look around. Return to your car and tap **Get in**.
 
-Portrait and landscape both work; landscape shows more of the road. Controls account for phone safe areas and release when a touch is cancelled, the screen rotates, the app loses focus or a menu opens. Touch devices default to Performance, with shadows and road reflections off. Automatic resolution avoids high DPI supersampling and uses a smaller pixel budget; the HUD and radar refresh less often to reduce work. Saved graphics preferences remain available. Append `?touch=1` to enable the touch layout on a device with mixed input.
+Portrait and landscape both work; landscape shows more of the road. Controls account for phone safe areas and release when a touch is cancelled, the screen rotates, the app loses focus or a menu opens. Touch devices default to Performance, with shadows and road reflections off. Automatic image clarity accounts for screen density and available processor/memory hints, then adapts to measured frame time. Missing device hints use the standard profile. Low graphics detail no longer forces a low-resolution image. The HUD and radar refresh less often to reduce work. Saved graphics preferences remain available. Append `?touch=1` to enable the touch layout on a device with mixed input.
+
+**Mobile image clarity:** Open **Pause → Settings → Image clarity**. **Automatic** chooses a device-based resolution and accepts steady 30 FPS without continually reducing detail. **Maximum** keeps the sharpest supported resolution within the mobile pixel limit and may run slower. **Battery saver** uses a lower pixel density. Keep **Render scale** at **1** for normal clarity. Mobile rendering uses anti-aliasing and texture filtering, and Cinematic does not add distance or speed blur on touch devices. Fixed 720p, 1080p and 1440p resolutions use the screen's short edge, so rotating into portrait does not make the scene narrow and blurry.
 
 Steering eases into turns and back to center. Braking takes priority if you press both pedals. To reverse, release the accelerator and keep holding the brake for a quarter of a second after you stop.
 
@@ -141,7 +143,7 @@ The game uses the browser's localStorage key `pagla-driver.1` for the profile, g
 
 ## Graphics and sound
 
-Choose **Settings** to see the active graphics backend. Balanced is the default. Performance reduces resolution, animation radius and particle count. Cinematic adds bloom, approximate screen-space ambient occlusion, distance blur on the menu and garage, and a speed-dependent radial blur on the road. Use a lower render scale or turn off road reflections and shadow maps if driving is choppy. Window resolution follows the viewport shape with a pixel budget of 720p for Performance, 1080p for Balanced and 1440p for Cinematic, before render scale and adaptation. This keeps high DPI Windows displays from silently multiplying the rendering work. Fixed resolution choices remain available. Render size is capped at 4096 × 3072.
+Choose **Settings** to see the active graphics backend. Balanced is the desktop default. Performance reduces animation radius and particle count; it also reduces the desktop resolution budget. Cinematic adds bloom and approximate screen-space ambient occlusion. Desktop Cinematic additionally uses distance blur on the menu and garage and a speed-dependent radial blur on the road. Use a lower render scale or turn off road reflections and shadow maps if driving is choppy. Desktop Window resolution follows the viewport shape with a pixel budget of 720p for Performance, 1080p for Balanced and 1440p for Cinematic, before render scale and adaptation. Mobile Automatic instead chooses a pixel budget based on the device. Fixed resolution choices remain available. Render size is capped at 4096 × 3072.
 
 Weather cycles through clear, cloudy, light rain, heavy rain, thunderstorms and fog. Rain wets the road and changes grip. Under Dynamic, a weather stage lasts about 82 seconds and a full day lasts about 15 minutes of active play. Individual settings allow fixed weather and time. **Storm includes flashing lightning.** Choose Clear to avoid dynamic flashes.
 
@@ -163,6 +165,7 @@ PAGLA_RACE_SWEEP=1 npm test
 npx playwright install chromium
 node scripts/check.mjs gpu suite launcher
 node scripts/check-mobile.mjs
+node scripts/check-clarity.mjs
 node scripts/check.mjs metal suite
 node scripts/check.mjs metal pedestrians
 node scripts/check.mjs gpu travel

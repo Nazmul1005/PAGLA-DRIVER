@@ -43,10 +43,11 @@ try {
     await page.evaluate(() => {
       const canvas = paglaDriver.renderer.domElement
       return (
-        canvas.width <= 390 &&
-        canvas.height <= 844 &&
-        canvas.width >= 195 &&
-        canvas.height >= 422
+        canvas.width <= 975 &&
+        canvas.height <= 2110 &&
+        canvas.width >= 390 &&
+        canvas.height >= 844 &&
+        paglaDriver.renderer.samples === 4
       )
     }),
   )
@@ -207,6 +208,10 @@ try {
   await tap('pause')
   await page.getByRole('button', { name: 'Settings', exact: true }).tap()
   const graphics = page.getByRole('combobox', { name: 'Graphics', exact: true })
+  const clarity = page.getByRole('combobox', { name: 'Image clarity', exact: true })
+  await clarity.selectOption('1')
+  assert.equal(await page.evaluate(() => paglaDriver.opt.clarity), 1)
+  await clarity.selectOption('0')
   await graphics.selectOption('1')
   assert.equal(await page.evaluate(() => paglaDriver.opt.quality), 1)
   await page.getByRole('button', { name: 'Back', exact: false }).tap()

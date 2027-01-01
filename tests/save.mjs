@@ -75,6 +75,21 @@ test('Menu music has an independent saved level and defaults on for old profiles
   }
 })
 
+test('Mobile clarity preferences persist and old saves receive automatic device tuning', (t) => {
+  let value = JSON.stringify({ player: { credits: 7000 }, opt: { quality: 0, scale: 1 } })
+  storage(t, { getItem: () => value, setItem: (_, data) => { value = data } })
+  const game = load()
+  assert.equal(game.opt.clarity, 0)
+  assert.equal(game.player.credits, 7000)
+  for (const clarity of [1, 2, 0]) {
+    game.opt.clarity = clarity
+    assert.ok(save(game))
+    assert.equal(load().opt.clarity, clarity)
+  }
+  value = JSON.stringify({ opt: { clarity: 99 } })
+  assert.equal(load().opt.clarity, 0)
+})
+
 test('An existing PAGLA DRIVER slot takes precedence even when unreadable', (t) => {
   const reads = []
   let value = JSON.stringify({ player: { credits: 3250 }, opt: { cam: 2 } })

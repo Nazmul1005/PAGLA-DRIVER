@@ -48,6 +48,10 @@ downloaded game bytes, game launch, keyboard acceleration and the mobile play
 link with on-screen acceleration. Run `npm run test:mobile` for simultaneous
 touches, touch cancellation, portrait and landscape play, mobile menus, map
 waypoints, walking and racing.
+Run `npm run test:clarity` for light, standard, high-capability and missing-hint
+mobile profiles, high-density rendering, texture filtering, clarity settings
+and portrait resolution checks. These are browser simulations, not physical
+phone benchmarks.
 
 Cloudflare serves the showcase at the root and redirects the game to its
 canonical extensionless URL. The existing Play and Download links keep

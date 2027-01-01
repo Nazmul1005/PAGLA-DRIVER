@@ -1,5 +1,37 @@
 # Performance comparison
 
+## Mobile image clarity
+
+Mobile Automatic rendering now starts at up to 1.5× CSS density on devices
+reporting two or fewer CPU cores or 2 GB or less memory, 2× on the standard
+profile, and 2.5× on devices reporting at least eight cores and at least 6 GB
+of memory (or no memory hint). Missing hints use the standard profile. These
+are initial estimates, not measured GPU rankings. Actual DPR, a per-profile
+pixel budget (720p, 1080p or 1440p), and frame-time adaptation bound the work.
+
+At a 390 × 844 CSS viewport and 3× display DPR, the initial automatic buffers
+are 585 × 1266, 780 × 1688 and 975 × 2110 respectively. The previous mobile
+build began at 390 × 844 and could drop to 195 × 422. Automatic adaptation
+now has a 2-second warmup, accepts stable 30 FPS, bottoms out at 70% of the
+chosen size, and preserves at least CSS-pixel detail where the initial pixel
+budget permits it. Stable fast frames gradually restore resolution. Explicit
+render scale and fixed resolution settings remain available.
+
+Maximum clarity holds the chosen resolution, up to 3× DPR within a 1440p
+pixel budget. Battery saver starts at up to 1× DPR with a 720p budget. All
+mobile modes enable MSAA and mipmapped texture anisotropy capped to the
+graphics backend's supported limit (4× on the light profile, 8× otherwise).
+Mobile Cinematic omits distance and speed blur. Fixed mobile resolutions
+refer to the shorter viewport edge, preserving detail after rotation.
+
+Run `npm run test:clarity` for simulated device profiles and exact render
+dimensions, plus real browser checks of rotation, anti-aliasing, filtering,
+clarity settings and saved preferences. Screenshots and dimensions are written
+to `artifacts/clarity`. These checks run on the host GPU and do not measure
+physical phone performance or establish a frame-rate guarantee.
+
+## Desktop measurements
+
 Measurements on January 1, 2027 used Chromium 156, WebGL2 with Metal on macOS,
 a 1280 × 720 render size, Balanced quality and a 4× CPU slowdown through the
 Chrome DevTools Protocol. Each scenario was sampled for six seconds after

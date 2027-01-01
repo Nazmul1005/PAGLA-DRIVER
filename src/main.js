@@ -5,7 +5,7 @@ import { Life } from './world/Life.js'
 import { ParkingDriver } from './world/ParkingDriver.js'
 import { Sky } from './world/Sky.js'
 import { Effects } from './core/Effects.js'
-import { startRenderer, shadow } from './core/Renderer.js'
+import { startRenderer, shadow, textureDetail } from './core/Renderer.js'
 import { FrameBudget, renderSize } from './core/Performance.js'
 import { pose } from './core/Camera.js'
 import { Game } from './core/Game.js'
@@ -54,6 +54,7 @@ async function init() {
     city=new City(region,world.add)
     roads=g.roads=new Roads(region,world.add)
     life=g.life=new Life(region,world.add)
+    g.textureDetail?.(region)
   }
   g.loadWorld()
   g.parkingDriver = new ParkingDriver(scene)
@@ -62,7 +63,8 @@ async function init() {
     markers = new Markers(scene),
     garage = new Map()
   if (params.has('debug')) window.paglaDriver = g
-  const budget = new FrameBudget()
+  const budget = new FrameBudget(g.touch)
+  g.frameBudget = budget
   let renderer,
     adaptive = 1,
     sample = 0,
@@ -72,7 +74,7 @@ async function init() {
     safe = false
   function resize() {
     const { shadows } = g.opt
-    const size = renderSize(innerWidth, innerHeight, devicePixelRatio, g.opt, adaptive, g.touch)
+    const size = renderSize(innerWidth, innerHeight, devicePixelRatio, g.opt, adaptive, g.touch && g.display)
     camera.aspect = Math.max(1, innerWidth) / Math.max(1, innerHeight)
     camera.updateProjectionMatrix()
     renderer.setSize(
@@ -105,7 +107,11 @@ async function init() {
   })
   async function bind(gl) {
     changing = true
-    renderer = g.renderer = await startRenderer(gl, g.touch)
+    renderer = g.renderer = await startRenderer(gl)
+    g.textureDetail = root => textureDetail(root, Math.min(
+      renderer.getMaxAnisotropy(), g.touch ? g.display.anisotropy : 4,
+    ))
+    g.textureDetail(scene)
     g.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
     fx.post = null
     renderer.onDeviceLost = () => fallback(new Error('Device unavailable'))
@@ -151,6 +157,7 @@ async function init() {
     if (!garage.has(index)) {
       const car = createCar(index, player.colors[index])
       car.root.add(shadow())
+      g.textureDetail(car.root)
       scene.add(car.root)
       garage.set(index, car)
     }
@@ -182,7 +189,7 @@ async function init() {
     markers.update(g.race, motion, !home && !tour, sky.night)
     g.sound.update(s, opt, sky.rain, life.train, parking(x, z) || tunnel(x, z), drive, walker)
     try {
-      fx.render(renderer, camera, q, home, s.speed)
+      fx.render(renderer, camera, q, home, s.speed, g.touch)
     } catch (e) {
       fallback(e)
       return

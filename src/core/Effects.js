@@ -125,12 +125,12 @@ export class Effects {
     }
     this.post.outputNode = color.mul(shade.mul(0.1).oneMinus()).add(glow)
   }
-  render(renderer, camera, quality, menu, speed) {
+  render(renderer, camera, quality, menu, speed, clear = false) {
     if (quality === 2 && !this.failed) {
       try {
         if (!this.post) this.bind(renderer, camera)
-        this.focus.value = menu ? 0.00115 : 0
-        this.streak.value = menu ? 0 : Math.max(0, Math.abs(speed) - 26) * 0.00032
+        this.focus.value = menu && !clear ? 0.00115 : 0
+        this.streak.value = menu || clear ? 0 : Math.max(0, Math.abs(speed) - 26) * 0.00032
         this.post.render()
         return
       } catch (e) {

@@ -11,7 +11,7 @@ import { Sound } from '../audio/Audio.js'
 import { lines } from '../audio/Dialogue.js'
 import { Rig, cameraNames } from './Camera.js'
 import { Input, defaults } from './Input.js'
-import { touchDevice } from './Device.js'
+import { touchDevice, mobileProfile } from './Device.js'
 import { Interface } from '../ui/Interface.js'
 export class Game {
   s = new Physics()
@@ -28,6 +28,7 @@ export class Game {
   timer = 0
   constructor() {
     this.touch = touchDevice()
+    this.display = mobileProfile()
     Object.assign(this, load())
     this.city=selectCity(this.player.division)
     refreshLandmarks()

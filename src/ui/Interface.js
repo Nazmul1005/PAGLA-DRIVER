@@ -116,7 +116,7 @@ export class Interface {
       g.opt[el.name] = el.type === 'checkbox' ? el.checked : +el.value
       if (el.type === 'range') el.nextElementSibling.textContent = el.value
       g.persist()
-      if (['quality', 'resolution', 'scale', 'shadows'].includes(el.name)) g.resize()
+      if (['quality', 'clarity', 'resolution', 'scale', 'shadows'].includes(el.name)) g.resize()
     })
     ui.addEventListener('pointerover', (e) => {
       const b = e.target.closest('nav button')
@@ -450,7 +450,9 @@ export class Interface {
         body =
           title('Settings', g.backend) +
           select('quality', 'Graphics', ['Performance', 'Balanced', 'Cinematic']) +
-          select('resolution', 'Resolution', ['Window', '720p', '1080p', '1440p'], [0, 720, 1080, 1440]) +
+          (g.touch ? select('clarity', 'Image clarity', ['Automatic', 'Maximum', 'Battery saver']) +
+            '<p>Automatic adjusts to your phone. Maximum keeps the sharpest image and may run slower. Battery saver reduces resolution. Keep Render scale at 1 for normal clarity.</p>' : '') +
+          select('resolution', 'Resolution', [g.touch ? 'Auto · device' : 'Window', '720p', '1080p', '1440p'], [0, 720, 1080, 1440]) +
           range('scale', 'Render scale', 0.5, 1.5, 0.1) +
           check('shadows', 'Shadow maps') +
           check('reflections', 'Road reflections') +

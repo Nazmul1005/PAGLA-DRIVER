@@ -12,6 +12,7 @@
     "perf": "npm run build && node scripts/perf.mjs",
     "test:browser": "npm run build && node scripts/check.mjs suite",
     "test:mobile": "npm run build && node scripts/check-mobile.mjs",
+    "test:clarity": "npm run build && node scripts/check-clarity.mjs",
     "showcase": "npm run build && node scripts/showcase.mjs",
     "site": "node scripts/site.mjs"
   },

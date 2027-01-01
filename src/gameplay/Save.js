@@ -10,6 +10,7 @@ export const settings = () => ({
   quality: touchDevice() ? 0 : 1,
   resolution: 0,
   scale: 1,
+  clarity: 0,
   shadows: !touchDevice(),
   reflections: !touchDevice(),
   volume: 0.48,
@@ -39,7 +40,7 @@ export const profile = () => ({
 function preferences(saved) {
   const opt = settings()
   const choices = {
-    quality: [0, 1, 2], resolution: [0, 720, 1080, 1440], cam: [0, 1, 2, 3, 4],
+    quality: [0, 1, 2], clarity: [0, 1, 2], resolution: [0, 720, 1080, 1440], cam: [0, 1, 2, 3, 4],
     weather: [-1, 0, 1, 2, 3, 4, 5], hour: [-1, 6, 12, 18, 21],
     shadows: [false, true], reflections: [false, true],
   }
