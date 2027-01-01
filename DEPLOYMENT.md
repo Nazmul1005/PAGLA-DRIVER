@@ -1,5 +1,7 @@
 # Deploy PAGLA DRIVER from GitHub to Cloudflare
 
+Production site: [PAGLA DRIVER](https://pagla-driver.nazmulislam20303.workers.dev/).
+
 The repository includes a Workers Static Assets configuration. The deployed
 game needs no application server, database, paid compute or runtime secrets.
 The source ZIP stays on GitHub; the playable game and showcase are deployed.

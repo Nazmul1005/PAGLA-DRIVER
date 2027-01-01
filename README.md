@@ -1,8 +1,8 @@
-[![PAGLA DRIVER · Bangladesh — a blue Padma S1 on a rain-soaked street in Dhaka](docs/showcase/bangladesh.jpg)](https://nazmul1005.github.io/PAGLA-DRIVER/)
+[![PAGLA DRIVER · Bangladesh — a blue Padma S1 on a rain-soaked street in Dhaka](docs/showcase/bangladesh.jpg)](https://pagla-driver.nazmulislam20303.workers.dev/)
 
 <p align="center">
-  <strong><a href="https://nazmul1005.github.io/PAGLA-DRIVER/">Game showcase</a></strong> &nbsp; · &nbsp;
-  <a href="https://nazmul1005.github.io/PAGLA-DRIVER/PAGLA-DRIVER.html">Play in browser</a> &nbsp; · &nbsp;
+  <strong><a href="https://pagla-driver.nazmulislam20303.workers.dev/">Game showcase</a></strong> &nbsp; · &nbsp;
+  <a href="https://pagla-driver.nazmulislam20303.workers.dev/PAGLA-DRIVER.html">Play in browser</a> &nbsp; · &nbsp;
   <a href="https://github.com/Nazmul1005/PAGLA-DRIVER/raw/refs/heads/main/dist/PAGLA-DRIVER-source.zip">Source ZIP</a> &nbsp; · &nbsp;
   <a href="#eight-cities">Cities</a> &nbsp; · &nbsp;
   <a href="#garage">Garage</a> &nbsp; · &nbsp;
@@ -21,7 +21,7 @@ This single-player arcade racer runs offline in one HTML file. Your browser gene
 
 ## First drive
 
-1. Open the [game showcase](https://nazmul1005.github.io/PAGLA-DRIVER/) and choose **Play now** on a desktop browser with graphics acceleration. For offline play, choose **Download** on that page and open `PAGLA-DRIVER.html` directly. No extraction or installation is needed.
+1. Open the [game showcase](https://pagla-driver.nazmulislam20303.workers.dev/) and choose **Play now** on a desktop browser with graphics acceleration. For offline play, choose **Download** on that page and open `PAGLA-DRIVER.html` directly. No extraction or installation is needed.
 2. Press <kbd>W</kbd> to drive. At the starting point, press <kbd>E</kbd> to enter **Dhaka Sprint**. Wait for the countdown and take the cyan gates in order.
 3. Watch for the red brake cue. Slow to about **45 km/h** before the first right turn, then ease off the brake as you steer. Press <kbd>R</kbd> to recover at the previous gate and repair damage. The clock keeps ticking.
 
@@ -30,11 +30,11 @@ This single-player arcade racer runs offline in one HTML file. Your browser gene
   <img width="100%" src="docs/showcase/dhaka-sprint.webp" alt="Dhaka Sprint gameplay. The white Padma S1 pulls ahead of a red rival and passes Shaheed Minar on wet streets.">
 </picture>
 
-*Dhaka Sprint · Chase camera · [Still frame](docs/showcase/dhaka-sprint.jpg) · [Watch the 24-second gameplay reel](https://nazmul1005.github.io/PAGLA-DRIVER/#gameplay)*
+*Dhaka Sprint · Chase camera · [Still frame](docs/showcase/dhaka-sprint.jpg) · [Watch the 24-second gameplay reel](https://pagla-driver.nazmulislam20303.workers.dev/#gameplay)*
 
 ## Eight cities
 
-[Watch the eight division clips](https://nazmul1005.github.io/PAGLA-DRIVER/#cities). Select a city and choose **Watch** for a six-second drive and a moving view of its landmark.
+[Watch the eight division clips](https://pagla-driver.nazmulislam20303.workers.dev/#cities). Select a city and choose **Watch** for a six-second drive and a moving view of its landmark.
 
 Press <kbd>B</kbd> from the main menu or free roam to change divisions. Each city loads separately, with its own Bengali signs, river crossings and seven discovery points. The fictional 3.2 km × 3.2 km downtown grid connects to curved metropolitan streets, riverbanks and neighborhoods within a larger irregular boundary. The map, waypoint routes, road surfaces and recovery points follow the expanded street network. Keep left.
 
@@ -45,25 +45,25 @@ Press <kbd>B</kbd> from the main menu or free roam to change divisions. Each cit
 
 | Dhaka · Shaheed Minar | Chattogram · Port cranes |
 | --- | --- |
-| [![Watch Dhaka drive](site/media/landmark-dhaka.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-dhaka.mp4) | [![Watch Chattogram drive](site/media/landmark-chattogram.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-chattogram.mp4) |
+| [![Watch Dhaka drive](site/media/landmark-dhaka.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-dhaka.mp4) | [![Watch Chattogram drive](site/media/landmark-chattogram.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-chattogram.mp4) |
 
 | Rajshahi · Silk market | Khulna · River shipyard |
 | --- | --- |
-| [![Watch Rajshahi drive](site/media/landmark-rajshahi.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-rajshahi.mp4) | [![Watch Khulna drive](site/media/landmark-khulna.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-khulna.mp4) |
+| [![Watch Rajshahi drive](site/media/landmark-rajshahi.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-rajshahi.mp4) | [![Watch Khulna drive](site/media/landmark-khulna.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-khulna.mp4) |
 
 | Sylhet · Ali Amjad’s Clock | Barishal · Launch terminal |
 | --- | --- |
-| [![Watch Sylhet drive](site/media/landmark-sylhet.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-sylhet.mp4) | [![Watch Barishal drive](site/media/landmark-barishal.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-barishal.mp4) |
+| [![Watch Sylhet drive](site/media/landmark-sylhet.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-sylhet.mp4) | [![Watch Barishal drive](site/media/landmark-barishal.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-barishal.mp4) |
 
 | Rangpur · Tajhat Palace | Mymensingh · Shashi Lodge |
 | --- | --- |
-| [![Watch Rangpur drive](site/media/landmark-rangpur.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-rangpur.mp4) | [![Watch Mymensingh drive](site/media/landmark-mymensingh.webp)](https://nazmul1005.github.io/PAGLA-DRIVER/media/drive-mymensingh.mp4) |
+| [![Watch Rangpur drive](site/media/landmark-rangpur.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-rangpur.mp4) | [![Watch Mymensingh drive](site/media/landmark-mymensingh.webp)](https://pagla-driver.nazmulislam20303.workers.dev/media/drive-mymensingh.mp4) |
 
 The map faces north. The radar turns with the car. Follow the cyan line and compass arrow to the next turn. In free roam the distance follows the suggested route. Enter underground parking from the main avenue on its east side. Pink numbers mark events. Each new discovery earns **৳650** and a gold star.
 
 ## Garage
 
-[Compare all five cars in the showroom](https://nazmul1005.github.io/PAGLA-DRIVER/#garage). Pick **Front**, **Side** or **Rear** and switch cars to keep the same camera angle. Each car takes its name from a river in Bangladesh.
+[Compare all five cars in the showroom](https://pagla-driver.nazmulislam20303.workers.dev/#garage). Pick **Front**, **Side** or **Rear** and switch cars to keep the same camera angle. Each car takes its name from a river in Bangladesh.
 
 | Padma S1 | Surma R | Teesta X |
 | --- | --- | --- |
