@@ -2,6 +2,8 @@ import * as T from 'three/webgpu'
 import { attribute, bumpMap, float, normalView, positionViewDirection, positionWorld, reflector, screenUV, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { height, district } from './Layout.js'
 import { city, streetOpen } from './Bangladesh.js'
+import { metropolis } from './Bangladesh.js'
+import { expandRoads } from './CityRoads.js'
 export function canvasMap(w, h, draw) {
   const c = document.createElement('canvas')
   c.width = w
@@ -340,8 +342,9 @@ export class Roads {
             idx.push(corner, corner + 1, corner + 2, corner, corner + 2, corner + 3)
             if (y > 0 || z >= 1120) box(terrain, x, (y - 1.55) / 2, z, 32, y + 1.5, 32, 0x19273e)
             // Cap outer intersections at deck level. The adjacent ribbons fill the gaps.
-            if (Math.abs(x) === 1600) wall(Math.sign(x) * 1615, z, 2, 32, 1.1, y)
-            if (Math.abs(z) === 1600) wall(x, Math.sign(z) * 1615, 32, 2, 1.1, y)
+            const outlet = metropolis().outlets.has(x + ',' + z)
+            if (Math.abs(x) === 1600 && !outlet) wall(Math.sign(x) * 1615, z, 2, 32, 1.1, y)
+            if (Math.abs(z) === 1600 && !outlet) wall(x, Math.sign(z) * 1615, 32, 2, 1.1, y)
             if (x < 1600 && z < 1120) {
               const k = district(x + 80, z + 80),
                 lake = x === 320 && (z === 160 || z === 320)
@@ -548,6 +551,7 @@ export class Roads {
     batch(mark, new T.MeshStandardMaterial({ roughness: 0.92, color: 0xc9c4b9 }))
     this.lamps = new T.MeshBasicMaterial()
     batch(glow, this.lamps)
+    expandRoads(this, scene, solid, concrete, grass)
     // The garage is below sea level. Cut out the entire lot, including the ramp.
     // Local plane Y maps to world -Z. Preserve the original wave scale.
     const coast = new T.Shape()

@@ -3,6 +3,7 @@ import { attribute, float, positionLocal, sin as tslSin, time, uniform, vec3 } f
 import { district } from './Layout.js'
 import { city } from './Bangladesh.js'
 import { cityAtlas } from './Atlas.js'
+import { populateCity } from './CityExpansion.js'
 
 const { PI, sin, cos } = Math
 const facade = (i, floors) => [i * 256, 1024 - floors * 64, 256, floors * 64]
@@ -22,7 +23,7 @@ const cloth = [0x207d67, 0xcb492c, 0x397499, 0xe2a537, 0xa63530]
 const color = new T.Color()
 
 // Merge the static architecture of a block into indexed geometry at generation time.
-class Batch {
+export class Batch {
   pos = []
   uv = []
   rgb = []
@@ -38,6 +39,14 @@ class Batch {
   face(x, y, z, u, v, w, a, b, c, [tx, ty, tw, th], tint, level) {
     const index = this.pos.length / 3
     this.pos.push(x, y, z, u, v, w, u + a, v + b, w + c, x + a, y + b, z + c)
+    if (this.frame) {
+      const { x: tx, z: tz, c: co, s: si } = this.frame
+      for (let i = index * 3; i < this.pos.length; i += 3) {
+        const a = this.pos[i], b = this.pos[i + 2]
+        this.pos[i] = tx + a * co + b * si
+        this.pos[i + 2] = tz - a * si + b * co
+      }
+    }
     const l = (tx + 3) / 2048,
       r = (tx + tw - 3) / 2048,
       t = 1 - (ty + 3) / 2048,
@@ -333,6 +342,7 @@ export class City {
           continue
         this.block(x, z)
       }
+    populateCity(this, scene, addBox, Batch)
   }
   block(x, z) {
     const { id, density } = city

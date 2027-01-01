@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load, profile, save, settings, travel } from '../src/gameplay/Save.js'
+import { MAP_RADIUS } from '../src/world/CityPlan.js'
 
 const current = 'pagla-driver.1'
 const legacy = 'shuto-eden.1'
@@ -95,7 +96,7 @@ test('Out-of-range settings and conflicting bindings leave the rest of a save in
 
 test('Only valid records, cars and in-bounds city stops are restored', (t) => {
   const record = {
-    division: 'dhaka', place: [0, -1760, 1], found: [1, 1, 99, null, '0', 6],
+    division: 'dhaka', place: [0, -MAP_RADIUS, 1], found: [1, 1, 99, null, '0', 6],
     visits: { sylhet: { place: [99999, 0, 0], found: [1, -1, 5] }, unknown: {} },
     index: 4, owned: [1, 1, -2, 30], level: [5, 2], colors: [4, '#fed001'],
     wins: [1, 0, 1, 8], best: { 0: 31, 1: 'bad', 8: -1 },
@@ -114,4 +115,6 @@ test('Only valid records, cars and in-bounds city stops are restored', (t) => {
   travel(player, 'sylhet')
   assert.deepEqual(player.place, profile().place)
   assert.deepEqual(player.found, [1, 5])
+  record.place = [-3120, -2080, 1]
+  assert.deepEqual(load().player.place, record.place)
 })

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Matrix4, Raycaster, Scene, Vector3 } from 'three/webgpu'
-import { city, divisions, selectCity } from '../src/world/Bangladesh.js'
+import { city, divisions, selectCity, metropolis } from '../src/world/Bangladesh.js'
 import { height, Obstacles, parkingLot, surface } from '../src/world/Layout.js'
 import { Roads } from '../src/world/Roads.js'
 import { Physics } from '../src/vehicles/Physics.js'
@@ -56,6 +56,15 @@ function checkPerimeter(roads, world, car) {
       const x = dx * 1600 + dz * k, z = dz * 1600 + dx * k
       const wall = walls.get([x + 15 * dx, z + 15 * dz].join(','))
       roads.update(x, z, 0, 0, false)
+      if (metropolis().outlets.has(x + ',' + z)) {
+        assert(!wall, 'open city connection at ' + [x, z])
+        for (let d = 0; d <= 160; d += 2) {
+          const u = x + dx * d, v = z + dz * d
+          assert(!world.blocked(u, height(u, v) + 0.5, v), 'blocked city connection at ' + [u, v])
+          assert(Math.abs(height(u, v) - height(u + dx * 0.1, v + dz * 0.1)) < 0.03)
+        }
+        continue
+      }
       assert(wall?.part.visible && wall.top >= height(x, z) + 1, 'outer barrier at ' + [x, z])
       car.reset(x, z, Math.atan2(dx, -dz))
       car.speed = 105

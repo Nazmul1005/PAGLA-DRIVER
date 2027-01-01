@@ -194,6 +194,6 @@ export function resolveContacts(s, world, traffic, inertia, dt) {
   for (const wall of world.near(s.x, s.z)) {
     if (s.x < wall.l - radius || s.x > wall.r + radius || s.z < wall.t - radius || s.z > wall.b + radius) continue
     contact(s, a, b, inertia, (wall.l + wall.r) / 2, (wall.t + wall.b) / 2,
-      (wall.r - wall.l) / 2, (wall.b - wall.t) / 2, 1, 0)
+      wall.yaw ? wall.w / 2 : (wall.r - wall.l) / 2, wall.yaw ? wall.d / 2 : (wall.b - wall.t) / 2, Math.cos(wall.yaw || 0), -Math.sin(wall.yaw || 0))
   }
 }

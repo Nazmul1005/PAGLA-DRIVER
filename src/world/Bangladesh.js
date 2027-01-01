@@ -1,3 +1,4 @@
+import { cityPlan } from './CityPlan.js'
 // Distances and connections refer to the game world.
 export const divisions = [
   ['dhaka','Dhaka','ঢাকা','Buriganga','বুড়িগঙ্গা',1,'Shaheed Minar','শহীদ মিনার',
@@ -20,6 +21,7 @@ export const divisions = [
   id,name,bn,river,riverBn,density,landmark,landmarkBn,districts,local,road,tag,bridge,seed:73+97*i,
 }))
 export let city = divisions[0]
+export const metropolis = () => cityPlan(city)
 export let districts = city.districts
 export function selectCity(id){
   city = divisions.find(c=>c.id===id) || divisions[0]
