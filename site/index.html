@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>PAGLA DRIVER — Race across Bangladesh</title>
-  <meta name="description" content="Play PAGLA DRIVER free in your browser or download it for offline play. Watch gameplay, explore eight Bangladeshi cities and compare five cars and six races.">
+  <meta name="description" content="Play PAGLA DRIVER free on mobile or desktop with touch, keyboard or gamepad controls. Explore eight Bangladeshi cities, five cars and six races.">
   <meta name="theme-color" content="#080d16">
   <meta property="og:title" content="PAGLA DRIVER · পাগলা ড্রাইভার">
   <meta property="og:description" content="Race across Bangladesh in a free, single-player driving game. Watch the trailer, play in your browser or download the offline game.">
@@ -25,6 +25,7 @@
   <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
   <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/></symbol>
   <symbol id="pad" viewBox="0 0 24 24"><path d="M8 6h8c4 0 4.5 3.2 5.8 10.3.5 3-2 4-4 1.6l-2.4-3H8.6l-2.4 3c-2 2.4-4.5 1.4-4-1.6C3.5 9.2 4 6 8 6ZM6 10.5h4M8 8.5v4M15 11.5h.2M17.5 9.5h.2"/></symbol>
   <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
   <symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
@@ -49,7 +50,7 @@
     <h1 id="title">Pagla <span>Driver</span></h1>
     <p>Race through the streets of Bangladesh. Explore eight cities, build your garage and take on the clock.</p>
     <div class="actions">{{actions}}</div>
-    <div class="platform">{screen}Desktop browser <b>·</b> {pad} Keyboard or gamepad</div>
+    <div class="platform"><span>{phone} Mobile &amp; desktop</span><span>{pad} Touch, keyboard or gamepad</span></div>
     <a href="media/highlights.mp4" class="watch" data-trailer><span class="circle">{play}</span> Watch gameplay <small>00:24</small></a>
   </div>
  </section>
@@ -63,11 +64,11 @@
    </a>
    {{shots}}
   </div>
-  <p class="lead">Start in Shahbag with a Padma S1. Press <kbd>W</kbd> to drive or <kbd>E</kbd> at the starting point to enter Dhaka Sprint. Follow the cyan gates and slow to 45 km/h before the first right turn.</p>
+  <p class="lead">Start in Shahbag with a Padma S1. On mobile, hold Accelerate and the steering arrows, or tap Start race at the starting point to enter Dhaka Sprint. On a keyboard, use <kbd>W</kbd> to drive and <kbd>E</kbd> to enter. Follow the cyan gates and slow to 45 km/h before the first right turn.</p>
  </section>
  <section class="wrap chapter" id="cities">
   <h2>Eight cities</h2>
-  <p>Watch a drive in each of the eight divisions. In free roam, press <kbd>B</kbd> to change cities or <kbd>M</kbd> to set a waypoint. Each city has seven discoveries worth ৳650 each.</p>
+  <p>Watch a drive in each of the eight divisions. On mobile, open Pause → Change division or tap Map to set a waypoint. On a keyboard, use <kbd>B</kbd> for cities and <kbd>M</kbd> for the map. Each city has seven discoveries worth ৳650 each.</p>
   <div class="picker places">
     <div class="choices" role="group" aria-label="Select a city">{{cityChoices}}</div>
     <div aria-live="polite">{{cities}}</div>
@@ -82,7 +83,7 @@
     <button data-angle="rear" aria-pressed="false">Rear</button>
    </div>
   </div>
-  <p>Pick an angle to compare all five cars. Press <kbd>G</kbd> in free roam to rotate the models, change paint or spend race winnings on upgrades.</p>
+  <p>Pick an angle to compare all five cars. In free roam, open Pause → Garage on mobile, or press <kbd>G</kbd> on a keyboard, to rotate the models, change paint or spend race winnings on upgrades.</p>
   <div class="picker cars">
    <div class="choices" role="group" aria-label="Compare cars">{{carChoices}}</div>
    <div aria-live="polite">{{cars}}</div>
@@ -96,12 +97,13 @@
  <section class="wrap chapter" id="controls">
   <h2>Controls</h2>
   <div class="picker keys">
-   <div class="choices" role="group" aria-label="Show controls for"><button aria-pressed="true">{screen}Keyboard &amp; mouse</button><button aria-pressed="false">{pad}Gamepad</button></div>
+   <div class="choices" role="group" aria-label="Show controls for"><button aria-pressed="true">{screen}Keyboard &amp; mouse</button><button aria-pressed="false">{pad}Gamepad</button><button aria-pressed="false" data-controls="touch">{phone}Mobile / touch</button></div>
    <div aria-live="polite">{{bindings}}</div>
   </div>
   <h3>Before you drive</h3>
   <details id="offline"><summary>How do I play offline?</summary><p>Choose <a href="PAGLA-DRIVER.html" download="PAGLA-DRIVER.html">Download</a> to save the complete game ({{size}} MB). Open <strong>PAGLA-DRIVER.html</strong> in your desktop browser. No installation or internet connection is required after the download.</p></details>
-  <details><summary>What do I need to play?</summary><p>Use a desktop browser with graphics acceleration, WebGPU or WebGL 2, and a keyboard or standard gamepad. If driving feels slow, choose Performance in Settings. For touch-only devices, use this page to watch gameplay.</p></details>
+  <details><summary>Can I play on my phone?</summary><p>Yes. Choose <a href="PAGLA-DRIVER.html?touch=1">Play on mobile</a> for on-screen steering, pedals and action buttons. Turn your phone sideways for a wider view, or keep playing in portrait. Touch devices start with lighter Performance graphics, and the render resolution adapts while you play. Use a browser with WebGL 2 or WebGPU and graphics acceleration. Performance depends on your device; lower Render scale in Settings if needed.</p></details>
+  <details><summary>What do I need to play on desktop?</summary><p>Use a browser with graphics acceleration, WebGPU or WebGL 2, and a keyboard or standard gamepad. If driving feels slow, choose Performance in Settings.</p></details>
   <details><summary>Where is my progress saved?</summary><p>Your browser saves discoveries, cars, race records and credits locally. Online and downloaded copies have separate saves. Keep the offline file at the same path and use the same browser profile to keep your progress.</p></details>
   <details><summary>Can I change the weather and time?</summary><p>Yes. Set a fixed time or weather in Settings, or drive through a day in about 15 minutes. Rain reduces grip. Storms include flashing lightning. Choose Clear to avoid flashes.</p></details>
  </section>

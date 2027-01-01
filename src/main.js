@@ -72,7 +72,7 @@ async function init() {
     safe = false
   function resize() {
     const { shadows } = g.opt
-    const size = renderSize(innerWidth, innerHeight, devicePixelRatio, g.opt, adaptive)
+    const size = renderSize(innerWidth, innerHeight, devicePixelRatio, g.opt, adaptive, g.touch)
     camera.aspect = Math.max(1, innerWidth) / Math.max(1, innerHeight)
     camera.updateProjectionMatrix()
     renderer.setSize(
@@ -105,7 +105,7 @@ async function init() {
   })
   async function bind(gl) {
     changing = true
-    renderer = g.renderer = await startRenderer(gl)
+    renderer = g.renderer = await startRenderer(gl, g.touch)
     g.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
     fx.post = null
     renderer.onDeviceLost = () => fallback(new Error('Device unavailable'))

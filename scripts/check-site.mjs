@@ -141,7 +141,7 @@ try {
     for (const [selector, count] of [
       ['.places', divisions.length],
       ['.cars', 5],
-      ['.keys', 2],
+      ['.keys', 3],
     ]) {
       const picker = page.locator(selector)
       const buttons = picker.locator('.choices button')
@@ -192,7 +192,8 @@ try {
       }
     }
     assert.equal(await page.locator('.routes li').count(), 6)
-    assert.ok((await page.locator('.keys dl:visible').innerText()).includes('Right trigger'))
+    assert.ok((await page.locator('.keys dl:visible').innerText()).includes('Hold Accelerate'))
+    assert.equal(await page.locator('.hero .action.mobile').getAttribute('href'), game + '?touch=1')
     assert.equal(await page.locator('video').getAttribute('src'), null)
     await page.locator('[data-shot]').first().click()
     await page.keyboard.press('ArrowLeft')
@@ -234,6 +235,29 @@ try {
   assert.ok(await page.locator('#radar').isVisible())
   assert.deepEqual(errors, [])
   console.log('Play opened the game, W accelerated and the radar appeared')
+
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+  })
+  mobile.on('pageerror', e => errors.push(e.message))
+  await mobile.goto(url)
+  assert.equal(await mobile.locator('[data-controls=touch]').getAttribute('aria-pressed'), 'true')
+  await mobile.screenshot({ path: 'artifacts/mobile/showcase.jpg', quality: 85 })
+  await mobile.locator('.hero .action.mobile').tap()
+  await mobile.waitForSelector('body[data-mode=home]', { timeout: 60000 })
+  await mobile.locator('#boot').waitFor({ state: 'hidden', timeout: 60000 })
+  assert.equal(new URL(mobile.url()).searchParams.get('touch'), '1')
+  await mobile.getByRole('button', { name: 'Free Roam', exact: true }).tap()
+  await mobile.locator('#touch').waitFor({ state: 'visible' })
+  const gas = await mobile.locator('[data-touch=gas]').boundingBox()
+  const cdp = await mobile.context().newCDPSession(mobile)
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 }],
+  })
+  await mobile.waitForFunction(() => Number(document.getElementById('speed').textContent) > 5)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert.deepEqual(errors, [])
+  console.log('Play on mobile opened the touch layout and the on-screen accelerator moved the car')
 } finally {
   server?.close()
   await browser.close()

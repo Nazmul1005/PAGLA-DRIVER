@@ -8,6 +8,7 @@ import { keyName, labels } from '../core/Input.js'
 import { cameraNames } from '../core/Camera.js'
 import { stopped } from '../gameplay/OnFoot.js'
 import { directions, drawMap, mapTarget } from './Map.js'
+import { TouchControls } from './Touch.js'
 const icons = {
   drive: 'M6 3L21 12 6 21Z',
   new: 'M4 12h16M12 4v16',
@@ -96,6 +97,8 @@ const stat = (a, b, level) =>
 export class Interface {
   constructor(g) {
     this.g = g
+    this.touch = new TouchControls(g)
+    document.body.dataset.touch = String(g.touch)
     ui.addEventListener('click', (e) => {
       const b = e.target.closest('button')
       if (b) {
@@ -166,14 +169,16 @@ export class Interface {
       { mode: m, player: p, opt: o, race: r } = g,
       k = o.keys
     document.body.dataset.mode = m
+    this.touch.show()
     hud.hidden = m !== 'drive'
     ui.innerHTML = ''
     this.last = 0
+    this.lastRadar = 0
     if (m === 'drive') {
       hud.innerHTML =
         '<div id="dialogue" lang="bn" role="status"></div>' +
-        '<div id="damage"></div><div id="place"></div><div id="climate"></div><div id="progress"></div><div id="compass"></div><div id="count"></div><div id="mini"><canvas id="radar" width="384" height="384"></canvas><span>' +
-        key(k.map) +
+        '<div id="damage"></div><div id="place"></div><div id="climate"></div><div id="progress"></div><div id="compass"></div><div id="count"></div><div id="mini"><canvas id="radar" width="' + (g.touch ? 192 : 384) + '" height="' + (g.touch ? 192 : 384) + '"></canvas><span>' +
+        (g.touch ? '' : key(k.map)) +
         ' MAP</span></div><div id="meter"><small>' +
         g.s.spec.name +
         '</small><div><b id="gear"></b><strong id="speed"></strong><i>KM/H</i></div><div id="tach"><em></em></div></div><div id="prompt"></div>'
@@ -191,6 +196,7 @@ export class Interface {
         (document.fullscreenEnabled ? iconButton('full', 'Fullscreen') : '') +
         '</header><div class="start">' +
         logo +
+        (g.touch ? '<p class="touch-intro">Touch controls ready · Landscape recommended</p>' : '') +
         menu([
           ...(p.started ? [['drive', 'Continue']] : []),
           ['new', 'New Game'],
@@ -373,12 +379,13 @@ export class Interface {
           '<canvas id="world" width="880" height="880"></canvas>' +
           (r
             ? '<p>' + r.event.name + ' · Checkpoint ' + r.next + '</p>'
-            : '<p>Click a road to navigate. Pink numbers mark races.</p>' +
+            : '<p>' + (g.touch ? 'Tap' : 'Click') + ' a road to navigate. Pink numbers mark races.</p>' +
               (g.waypoint ? button('clear', 'Clear waypoint') : '') +
               button('events', 'Race events')+button('divisions','Change division')+button('landmark',city.landmark))
       if (m === 'guide')
         body =
           title('Controls') +
+          (g.touch ? '<p>Hold the arrows to steer and the accelerator to drive. Hold Brake / reverse to stop, then reverse. You can steer and use a pedal together.</p><p>Hold Handbrake to drift. Use Camera, Recover, Map and Pause above. Tap Start race near an event, or open Events anywhere in free roam. Get out lets you walk; hold Run to move faster and drag the scene to look around.</p><p>Rotate your phone for a wider view. Graphics start in Performance on touch devices; adjust them in Settings.</p><h4>Keyboard &amp; gamepad</h4>' : '') +
           Object.entries(labels)
             .map(([a, b]) =>
               row(b, button('bind', g.binding === a ? 'Press a key' : keyName(k[a]), a, 'keybind')),
@@ -474,8 +481,9 @@ export class Interface {
       { s, race: r } = g
     if (g.mode !== 'drive') return
     const now = performance.now()
-    if (now - this.last < 35) return
+    if (now - this.last < (g.touch ? 80 : 35)) return
     this.last = now
+    this.touch.update()
     const text = (id, str) => {
       const n = $(id)
       if (n.textContent !== String(str)) n.textContent = str
@@ -497,9 +505,12 @@ export class Interface {
     const guidance = !r && g.waypoint ? directions(focus, g.waypoint) : null
     const point = r?.point || guidance?.next,
       d = r ? g.distance(point) : guidance?.distance
-    drawMap($('radar'), g, false, guidance)
+    if (now - this.lastRadar >= (g.touch ? 160 : 35)) {
+      drawMap($('radar'), g, false, guidance)
+      this.lastRadar = now
+    }
     html('place', ico('pin') + '<span>'+city.name+'</span> · ' + districts[district(focus.x, focus.z)])
-    html('damage',s.damage>.005?'<strong>Damage '+Math.max(1,Math.round(s.damage*100))+'%</strong> &nbsp; '+key(g.opt.keys.recover)+' Repair':'')
+    html('damage',s.damage>.005?'<strong>Damage '+Math.max(1,Math.round(s.damage*100))+'%</strong> &nbsp; '+(g.touch ? 'Tap Recover' : key(g.opt.keys.recover)+' Repair'):'')
     html(
       'climate',
       ico(g.weather ? 'cloud' : g.sky.night > 0.5 ? 'moon' : 'sun') +
@@ -564,6 +575,6 @@ export class Interface {
       if (g.near >= 0) hints.push(key(k.interact) + ' ' + events[g.near].name)
       else if (s.travel < 110) hints.push(key(k.gas) + ' Drive', key(k.camera) + ' Camera')
     }
-    html('prompt', hints.join(' &nbsp; '))
+    html('prompt', g.touch ? '' : hints.join(' &nbsp; '))
   }
 }

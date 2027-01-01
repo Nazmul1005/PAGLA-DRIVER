@@ -1,14 +1,14 @@
 import * as T from 'three'
-export async function startRenderer(gl = false) {
+export async function startRenderer(gl = false, mobile = false) {
   const renderer = new T.WebGPURenderer({
     forceWebGL: gl || !navigator.gpu,
-    antialias: true,
+    antialias: !mobile,
     powerPreference: 'high-performance',
   })
   try {
     await renderer.init()
   } catch (e) {
-    if (!gl) return startRenderer(true)
+    if (!gl) return startRenderer(true, mobile)
     throw e
   }
   renderer.toneMapping = T.ACESFilmicToneMapping

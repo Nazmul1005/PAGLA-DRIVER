@@ -44,7 +44,10 @@ retry of an older commit still uses the configuration from that older commit.
 
 Run `node scripts/check-site.mjs DEPLOYED_URL` with the full deployed address.
 This checks the desktop and mobile showcase layouts, gallery, videos,
-downloaded game bytes, game launch and keyboard acceleration.
+downloaded game bytes, game launch, keyboard acceleration and the mobile play
+link with on-screen acceleration. Run `npm run test:mobile` for simultaneous
+touches, touch cancellation, portrait and landscape play, mobile menus, map
+waypoints, walking and racing.
 
 Cloudflare serves the showcase at the root and redirects the game to its
 canonical extensionless URL. The existing Play and Download links keep

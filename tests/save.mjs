@@ -15,6 +15,25 @@ function storage(t, value) {
   })
 }
 
+test('Touch devices start with lighter graphics while retaining saved preferences and progress', (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia')
+  Object.defineProperty(globalThis, 'matchMedia', { configurable: true, value: () => ({ matches: true }) })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'matchMedia', original)
+    else delete globalThis.matchMedia
+  })
+  assert.equal(settings().quality, 0)
+  assert.equal(settings().shadows, false)
+  assert.equal(settings().reflections, false)
+  const player = { ...profile(), started: true, credits: 7500 }
+  storage(t, { getItem: () => JSON.stringify({ player, opt: { quality: 2, shadows: true, reflections: true } }) })
+  const restored = load()
+  assert.deepEqual(restored.player, player)
+  assert.equal(restored.opt.quality, 2)
+  assert.equal(restored.opt.shadows, true)
+  assert.equal(restored.opt.reflections, true)
+})
+
 test('Existing progress and preferences move to PAGLA DRIVER on the next save', (t) => {
   const player = {
     ...profile(),

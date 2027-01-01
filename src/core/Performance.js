@@ -1,12 +1,13 @@
 const pixels = [1280 * 720, 1920 * 1080, 2560 * 1440]
+const mobilePixels = [960 * 540, 1280 * 720, 1920 * 1080]
 
 // Window mode follows the display shape with a bounded pixel count. Explicit
 // resolutions and render scale remain available for players choosing detail.
-export function renderSize(width, height, dpr, opt, adaptive = 1) {
+export function renderSize(width, height, dpr, opt, adaptive = 1, mobile = false) {
   const w = Math.max(1, width), h = Math.max(1, height)
   const base = opt.resolution
     ? opt.resolution / h
-    : Math.min(1.5, dpr, Math.sqrt(pixels[opt.quality] / (w * h)))
+    : Math.min(mobile ? 1 : 1.5, dpr, Math.sqrt((mobile ? mobilePixels : pixels)[opt.quality] / (w * h)))
   const ratio = Math.min(base * opt.scale * adaptive, 4096 / w, 3072 / h)
   return { width: Math.max(1, Math.round(w * ratio)), height: Math.max(1, Math.round(h * ratio)) }
 }

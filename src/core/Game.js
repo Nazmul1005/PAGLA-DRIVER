@@ -11,6 +11,7 @@ import { Sound } from '../audio/Audio.js'
 import { lines } from '../audio/Dialogue.js'
 import { Rig, cameraNames } from './Camera.js'
 import { Input, defaults } from './Input.js'
+import { touchDevice } from './Device.js'
 import { Interface } from '../ui/Interface.js'
 export class Game {
   s = new Physics()
@@ -26,6 +27,7 @@ export class Game {
   clock = 0
   timer = 0
   constructor() {
+    this.touch = touchDevice()
     Object.assign(this, load())
     this.city=selectCity(this.player.division)
     refreshLandmarks()
@@ -60,7 +62,7 @@ export class Game {
         if (this.mode === 'drive') this.tick()
         bank -= step
       }
-    }, 6)
+    }, this.touch ? 1000 / 60 : 6)
     addEventListener('pagehide', () => save(this))
   }
   persist() {
@@ -72,6 +74,7 @@ export class Game {
     this.preview = p.index
   }
   show(mode, back = false) {
+    this.input.reset(false)
     this.clearReaction()
     if (this.mode === 'drive') this.persist()
     if (['drive', 'home', 'pause', 'results'].includes(mode)) this.stack = []

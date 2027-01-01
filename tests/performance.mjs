@@ -3,6 +3,29 @@ import assert from 'node:assert/strict'
 import { Scene, Vector3 } from 'three'
 import { FrameBudget, renderSize } from '../src/core/Performance.js'
 import { studio } from '../src/core/Studio.js'
+import { touchDevice } from '../src/core/Device.js'
+
+test('Touch detection supports phones and explicit mobile play without changing desktop defaults', () => {
+  assert.equal(touchDevice({}), false)
+  assert.equal(touchDevice({ matchMedia: () => ({ matches: true }) }), true)
+  assert.equal(touchDevice({ location: { search: '?touch=1' } }), true)
+  assert.equal(touchDevice({ location: { search: '?touch=0' } }), false)
+})
+
+test('Mobile automatic resolution avoids high DPI supersampling and stays within its pixel budget', () => {
+  const opt = { quality: 0, resolution: 0, scale: 1 }
+  for (const [w, h] of [[390, 844], [844, 390], [1024, 1366], [2560, 1600]]) {
+    const size = renderSize(w, h, 3, opt, 1, true)
+    assert(size.width <= w && size.height <= h)
+    assert(size.width * size.height <= 960 * 540 + 1200)
+    const reduced = renderSize(w, h, 3, opt, 0.5, true)
+    assert(reduced.width <= size.width * 0.5 + 1)
+    assert(reduced.height <= size.height * 0.5 + 1)
+  }
+  assert.deepEqual(renderSize(390, 844, 3, opt, 1, true), { width: 390, height: 844 })
+  assert.deepEqual(renderSize(844, 390, 3, { ...opt, resolution: 720 }, 1, true),
+    { width: 1558, height: 720 }, 'explicit player resolution remains available')
+})
 
 test('Automatic resolution bounds high DPI displays while preserving explicit player settings', () => {
   const opt = { quality: 1, resolution: 0, scale: 1 }

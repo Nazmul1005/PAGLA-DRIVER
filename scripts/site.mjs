@@ -17,6 +17,7 @@ const data = {
   repo: 'https://github.com/Nazmul1005/PAGLA-DRIVER',
   size: ((await stat('dist/' + game)).size / 1e6).toFixed(1),
   actions: `<a class="action primary" href="${game}">{play} Play now</a>
+           <a class="action mobile" href="${game}?touch=1">{phone} Play on mobile</a>
            <a class="action" href="${game}" download="${game}">{download} Download</a>`,
   stats: render(
     [
@@ -84,26 +85,27 @@ const data = {
     return `<li>${routeMap(e.points)}<div><strong>${e.name}</strong><small>${e.type}</small></div><span>${km} km</span><span>${goal}</span><b>${taka(e.reward)}</b></li>`
   }),
   bindings: render(
-    [1, 2],
+    [1, 2, 3],
     (input, i) =>
       `<dl ${i ? 'hidden' : ''}>${render(
         [
-          ['Accelerate', 'W / ↑', 'Right trigger'],
-          ['Brake, hold to reverse', 'S / ↓', 'Left trigger'],
-          ['Steer', 'A D / ← →', 'Left stick'],
-          ['Handbrake', 'Space', 'A'],
-          ['Enter event', 'E', 'X'],
-          ['Repair & recover', 'R', 'Left bumper'],
-          ['Switch camera', 'C', 'Y'],
-          ['City tour', 'J', 'Right bumper'],
-          ['World map', 'M', 'View'],
-          ['Choose city', 'B', 'Pause menu'],
-          ['Garage', 'G', 'Pause menu'],
-          ['Controls', 'H', 'Pause menu'],
-          ['Pause / back', 'Esc', 'Start / B'],
-          ['Menu selection', '↑ ↓ Enter', 'D-pad + A'],
-          ['Look around', 'Drag'],
-          ['Set waypoint', 'Click map'],
+          ['Accelerate', 'W / ↑', 'Right trigger', 'Hold Accelerate'],
+          ['Brake, hold to reverse', 'S / ↓', 'Left trigger', 'Hold Brake / reverse'],
+          ['Steer', 'A D / ← →', 'Left stick', 'Hold Left / Right'],
+          ['Handbrake', 'Space', 'A', 'Hold Handbrake'],
+          ['Get in / out', 'F', 'Left stick click', 'Tap Get in / Get out'],
+          ['Enter event', 'E', 'X', 'Tap Start race / Events'],
+          ['Repair & recover', 'R', 'Left bumper', 'Tap Recover'],
+          ['Switch camera', 'C', 'Y', 'Tap Camera'],
+          ['City tour', 'J', 'Right bumper', 'Main menu → City tour'],
+          ['World map', 'M', 'View', 'Tap Map'],
+          ['Choose city', 'B', 'Pause menu', 'Pause → Change division'],
+          ['Garage', 'G', 'Pause menu', 'Pause → Garage'],
+          ['Controls', 'H', 'Pause menu', 'Pause → Controls'],
+          ['Pause / back', 'Esc', 'Start / B', 'Tap Pause / Back'],
+          ['Menu selection', '↑ ↓ Enter', 'D-pad + A', 'Tap a button'],
+          ['Look around', 'Drag', '', 'Drag the scene'],
+          ['Set waypoint', 'Click map', '', 'Tap a road on the map'],
         ].filter((row) => row[input]),
         (row) => `<div><dt>${row[0]}</dt><dd><kbd>${row[input]}</kbd></dd></div>`,
       )}</dl>`,

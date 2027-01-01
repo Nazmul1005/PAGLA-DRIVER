@@ -11,6 +11,7 @@
     "preview:cloudflare": "wrangler dev --port 8787",
     "perf": "npm run build && node scripts/perf.mjs",
     "test:browser": "npm run build && node scripts/check.mjs suite",
+    "test:mobile": "npm run build && node scripts/check-mobile.mjs",
     "showcase": "npm run build && node scripts/showcase.mjs",
     "site": "node scripts/site.mjs"
   },

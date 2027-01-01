@@ -3,14 +3,15 @@ import { MAP_RADIUS } from '../world/CityPlan.js'
 import { events } from './Race.js'
 import { defaults } from '../core/Input.js'
 import { cars } from '../vehicles/Cars.js'
+import { touchDevice } from '../core/Device.js'
 const slot = 'pagla-driver.1'
 const legacySlot = 'shuto-eden.1'
 export const settings = () => ({
-  quality: 1,
+  quality: touchDevice() ? 0 : 1,
   resolution: 0,
   scale: 1,
-  shadows: true,
-  reflections: true,
+  shadows: !touchDevice(),
+  reflections: !touchDevice(),
   volume: 0.48,
   music: 0.7,
   mouse: 1,

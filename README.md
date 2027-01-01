@@ -17,11 +17,11 @@ Explore all eight divisions of Bangladesh. Start under the lights of Shahbag, ch
 
 **8 cities &nbsp; / &nbsp; 5 cars &nbsp; / &nbsp; 6 events &nbsp; / &nbsp; 56 discoveries**
 
-This single-player arcade racer runs offline in one HTML file. Your browser generates the streets, vehicles, engine sounds and menu music. Bring a keyboard or a standard gamepad.
+This single-player arcade racer runs offline in one HTML file. Your browser generates the streets, vehicles, engine sounds and menu music. Play on mobile with touch controls, or use a keyboard or a standard gamepad.
 
 ## First drive
 
-1. Open the [game showcase](https://pagla-driver.nazmul5.workers.dev/) and choose **Play now** on a desktop browser with graphics acceleration. For offline play, choose **Download** on that page and open `PAGLA-DRIVER.html` directly. No extraction or installation is needed.
+1. Open the [game showcase](https://pagla-driver.nazmul5.workers.dev/) and choose **Play on mobile** on your phone or **Play now** on desktop. Use a browser with graphics acceleration. For offline desktop play, choose **Download** on that page and open `PAGLA-DRIVER.html` directly. No extraction or installation is needed.
 2. Press <kbd>W</kbd> to drive. At the starting point, press <kbd>E</kbd> to enter **Dhaka Sprint**. Wait for the countdown and take the cyan gates in order.
 3. Watch for the red brake cue. Slow to about **45 km/h** before the first right turn, then ease off the brake as you steer. Press <kbd>R</kbd> to recover at the previous gate and repair damage. The clock keeps ticking.
 
@@ -104,6 +104,10 @@ Two events are open at the start. Each first win unlocks another route until all
 
 ## Controls
 
+**Mobile:** Choose **Play on mobile**, then **New Game**, **Continue** or **Free Roam**. Hold the left/right arrows to steer and **Accelerate** to drive; both work together. Hold **Brake / reverse** to stop, then back up. Hold **Handbrake** to drift. Tap **Start race** near an event, or **Events** elsewhere. **Pause**, **Map**, **Camera** and **Recover** stay on screen. Open **Pause → Garage** or **Pause → Change division** for the other menus. Tap **Get out** to walk, hold **Run** to move faster and drag the scene to look around. Return to your car and tap **Get in**.
+
+Portrait and landscape both work; landscape shows more of the road. Controls account for phone safe areas and release when a touch is cancelled, the screen rotates, the app loses focus or a menu opens. Touch devices default to Performance, with shadows and road reflections off. Automatic resolution avoids high DPI supersampling and uses a smaller pixel budget; the HUD and radar refresh less often to reduce work. Saved graphics preferences remain available. Append `?touch=1` to enable the touch layout on a device with mixed input.
+
 Steering eases into turns and back to center. Braking takes priority if you press both pedals. To reverse, release the accelerator and keep holding the brake for a quarter of a second after you stop.
 
 | Action | Keyboard or pointer | Standard gamepad |
@@ -141,7 +145,7 @@ Choose **Settings** to see the active graphics backend. Balanced is the default.
 
 Weather cycles through clear, cloudy, light rain, heavy rain, thunderstorms and fog. Rain wets the road and changes grip. Under Dynamic, a weather stage lasts about 82 seconds and a full day lasts about 15 minutes of active play. Individual settings allow fixed weather and time. **Storm includes flashing lightning.** Choose Clear to avoid dynamic flashes.
 
-If WebGPU initialization fails, the game attempts WebGL2. On graphics device loss it attempts a compatibility restart with reduced effects. Append `?gl=1` to the HTML file address to force WebGL2. If both backends are unavailable, enable browser graphics acceleration or try another desktop browser.
+If WebGPU initialization fails, the game attempts WebGL2. On graphics device loss it attempts a compatibility restart with reduced effects. Append `?gl=1` to the HTML file address to force WebGL2. If both backends are unavailable, enable browser graphics acceleration or try another browser.
 
 **Buriganga Nights** plays on the home screen and continues through the garage, car changes, settings, city tour and other menus. It fades out when you drive or race and returns when you pause or view results. If your browser blocks autoplay, click **Enable sound** or press a key. Under **Settings**, turn **Menu music** down to zero to keep only sound effects. **Master volume** and the home screen speaker button control all sound. Your levels are saved automatically.
 
@@ -158,6 +162,7 @@ npm test
 PAGLA_RACE_SWEEP=1 npm test
 npx playwright install chromium
 node scripts/check.mjs gpu suite launcher
+node scripts/check-mobile.mjs
 node scripts/check.mjs metal suite
 node scripts/check.mjs metal pedestrians
 node scripts/check.mjs gpu travel

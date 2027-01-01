@@ -50,6 +50,9 @@ for (const picker of document.querySelectorAll('.picker')) {
   })
 }
 
+if (window.matchMedia('(pointer: coarse)').matches)
+  document.querySelector('[data-controls="touch"]').click()
+
 // Keep the same camera angle when comparing models. Hidden images load lazily.
 const angles = document.querySelectorAll('[data-angle]')
 for (const control of angles) {
