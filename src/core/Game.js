@@ -2,7 +2,8 @@ import { Physics, step } from '../vehicles/Physics.js'
 import { pedestrianGap, recoveryClear } from '../vehicles/Contacts.js'
 import { tune, cars } from '../vehicles/Cars.js'
 import { grid, gap, clamp, parkingLot } from '../world/Layout.js'
-import {city,selectCity} from '../world/Bangladesh.js'
+import {city,selectCity,metropolis} from '../world/Bangladesh.js'
+import { inCore } from '../world/CityPlan.js'
 import { load, profile, save, landmarks, travel, refreshLandmarks } from '../gameplay/Save.js'
 import { events, Race } from '../gameplay/Race.js'
 import { Walker, stopped, doorClear } from '../gameplay/OnFoot.js'
@@ -201,8 +202,8 @@ export class Game {
     this.parkingDriver?.tick(this.s, null, 0)
     const crowd = this.life.tickPedestrians(this.s, this.time)
     if (this.parkingDriver?.person) crowd.push(this.parkingDriver.person)
-    const water = gap(x) > 16 && gap(z) > 16 &&
-      (z > 1120 || (x > 320 && x < 480 && z > 160 && z < 480))
+    const water = inCore(x, z) ? gap(x) > 16 && gap(z) > 16 &&
+      (z > 1120 || (x > 320 && x < 480 && z > 160 && z < 480)) : metropolis().water(x, z) && !metropolis().nearest(x, z, 12)
     if (water || this.world.blocked(x, 0, z) || !recoveryClear(x, z, yaw, null, this.traffic) ||
         crowd.some(person => pedestrianGap(this.s, person) < 0)) {
       if (!this.recover()) this.s.reset()
@@ -212,7 +213,14 @@ export class Game {
     const s = this.s
     let recovered = false
     if (this.race) recovered = this.race.recover(s, this.world)
-    else {
+    else if (!inCore(s.x, s.z)) {
+      const plan = metropolis(), near = plan.nearest(s.x, s.z)
+      if (near) for (const offset of [0, 8, -8, 16, -16, 30, -30]) {
+        const p = plan.at(near.edge, near.along + offset)
+        if (!recoveryClear(p.x, p.z, p.yaw, this.world, this.traffic)) continue
+        s.reset(p.x, p.z, p.yaw); recovered = true; break
+      }
+    } else {
       const x = clamp(s.x, -1600, 1600), z = clamp(s.z, -1600, 1600)
       const vertical = gap(x) < gap(z)
       const yaw = vertical ? (z < -1500 ? Math.PI : 0) : (x > 1500 ? -Math.PI / 2 : Math.PI / 2)
@@ -260,6 +268,17 @@ export class Game {
         if(this.race) return this.ui.note('Finish or leave the race to travel')
         this.show(command)
         break
+      case 'map-in':
+      case 'map-out':
+      case 'map-fit':
+      case 'map-car': {
+        const view = this.mapView ||= { x: 0, z: 0, r: 5200 }
+        if (command === 'map-fit') Object.assign(view, { x: 0, z: 0, r: 5200 })
+        else if (command === 'map-car') Object.assign(view, { x: this.s.x, z: this.s.z, r: 1100 })
+        else view.r = clamp(view.r * (command === 'map-in' ? 0.68 : 1 / 0.68), 450, 5200)
+        this.ui.show()
+        break
+      }
       case 'travel': {
         if(this.race || this.mode!=='divisions') return
         if(n===city.id) return this.do('drive')

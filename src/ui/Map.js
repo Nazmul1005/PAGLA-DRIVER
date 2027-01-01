@@ -1,13 +1,14 @@
 import { events } from '../gameplay/Race.js'
 import { landmarks } from '../gameplay/Save.js'
-import { district, districts, sceneryZone, grid, gap, clamp, parkingLot } from '../world/Layout.js'
+import { district, districts, grid, gap, clamp, parkingLot } from '../world/Layout.js'
+import { metropolis } from '../world/Bangladesh.js'
+import { inCore, MAP_RADIUS } from '../world/CityPlan.js'
 
 const cyan = '#28e5ff',
   pink = '#ff3f95',
   ink = '#050c1c',
   ring = Math.PI * 2
-// The five city districts, then the three rural belts of the western side.
-const blocks = ['#16253c', '#292c3b', '#103036', '#113349', '#1e2747', '#1d3226', '#16301f']
+const blocks = ['#16253c', '#292c3b', '#103036', '#113349', '#1e2747']
 const labelPositions = [
   [0, -245],
   [1120, -560],
@@ -17,27 +18,35 @@ const labelPositions = [
 ]
 
 function roads(c, x, z, r, full) {
+  const plan = metropolis()
+  c.fillStyle = '#0a1628'
+  c.fillRect(-MAP_RADIUS, -MAP_RADIUS, MAP_RADIUS * 2, MAP_RADIUS * 2)
+  c.beginPath(); plan.outline.forEach(([x, z], i) => i ? c.lineTo(x, z) : c.moveTo(x, z)); c.closePath()
+  c.fillStyle = '#142b31'; c.fill()
+  c.beginPath()
+  for (let u = -MAP_RADIUS; u <= MAP_RADIUS; u += 64) c.lineTo(u, plan.bank(u))
+  for (let u = MAP_RADIUS; u >= -MAP_RADIUS; u -= 64) c.lineTo(u, plan.bank(u) + plan.riverWidth(u))
+  c.closePath(); c.fillStyle = '#0e2142'; c.fill()
+  for (const e of plan.additions) {
+    if (!full && Math.min(...e.points.map(p => Math.hypot(p[0] - x, p[1] - z))) > r + e.length) continue
+    c.beginPath(); e.points.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p))
+    c.strokeStyle = e.arterial ? '#829cbd' : '#526684'; c.lineWidth = e.width * (full ? 0.64 : 0.85); c.stroke()
+  }
   const near = full ? -1600 : Math.max(grid(x - r) - 160, -1600),
     far = full ? 1600 : Math.min(grid(x + r) + 160, 1600)
   const top = full ? -1600 : Math.max(grid(z - r) - 160, -1600),
     bottom = full ? 1600 : Math.min(grid(z + r) + 160, 1600)
   c.fillStyle = '#0a1b31'
-  c.fillRect(-1760, -1760, 3520, 3520)
+  c.fillRect(-1616, -1616, 3232, 3232)
   c.fillStyle = '#0e2142'
-  c.fillRect(-1760, 1120, 3520, 640)
+  c.fillRect(-1616, 1120, 3232, 496)
   c.lineWidth = 1.2
   c.strokeStyle = '#5594b323'
   c.beginPath()
-  for (let k = -1760; k <= 1760; k += 80) {
-    c.moveTo(k, -1760)
-    c.lineTo(k, 1760)
-    c.moveTo(-1760, k)
-    c.lineTo(1760, k)
-  }
-  c.stroke()
+  // The metropolitan map follows the street geometry, without a graph-paper overlay.
   for (let a = near; a < far; a += 160)
     for (let b = top; b < bottom && b < 1120; b += 160) {
-      const k = sceneryZone(a + 80, b + 80),
+      const k = district(a + 80, b + 80),
         lake = a === 320 && (b === 160 || b === 320)
       c.fillStyle = lake ? '#104973' : blocks[k]
       c.fillRect(a + 13, b + 13, 134, 134)
@@ -112,6 +121,16 @@ function followStreets(via, x, z, tx, tz) {
 
 // Draw and navigate the same route, even where the garage blocks a direct approach.
 export function directions({ x, z }, [tx, tz]) {
+  if (!inCore(x, z) || !inCore(tx, tz)) {
+    const start = parkingLot(x, z) ? [0, z] : [x, z], end = parkingLot(tx, tz) ? [0, tz] : [tx, tz]
+    const route = metropolis().route(start, end)
+    if (parkingLot(x, z)) route.unshift(...directions({ x, z }, start).route)
+    if (parkingLot(tx, tz)) route.push(...directions({ x: end[0], z: end[1] }, [tx, tz]).route)
+    else route.push([tx, tz])
+    let distance = 0, px = x, pz = z
+    for (const [u, v] of route) { distance += Math.hypot(u - px, v - pz); px = u; pz = v }
+    return { route, distance, next: route.find(([u, v]) => Math.hypot(u - x, v - z) > 14) || [tx, tz] }
+  }
   const route = []
   let distance = 0, next, px = x, pz = z
   function via(u, v) {
@@ -148,18 +167,21 @@ function shifted(s, x, z) {
 }
 export function mapTarget(canvas, g, clientX, clientY) {
   const rect = canvas.getBoundingClientRect()
-  const x = clamp(((clientX - rect.left) / rect.width - 0.5) * 3520, -1600, 1600)
-  const z = clamp(((clientY - rect.top) / rect.height - 0.5) * 3520, -1600, 1600)
+  const view = g.mapView || { x: 0, z: 0, r: MAP_RADIUS }
+  const x = clamp(view.x + ((clientX - rect.left) / rect.width - 0.5) * view.r * 2, -MAP_RADIUS, MAP_RADIUS)
+  const z = clamp(view.z + ((clientY - rect.top) / rect.height - 0.5) * view.r * 2, -MAP_RADIUS, MAP_RADIUS)
+  const iconScale = view.r / 1760
   for (let i = 0; i < events.length && i <= g.player.wins.length + 1; i++) {
     const [u, v] = events[i].points[0],
       offset = shifted(g.focus ?? g.s, u, v)
-    if (Math.hypot(u - x + (offset ? 144 : 0), v - z + (offset ? 64 : 0)) <= 72) return [u, v]
+    if (Math.hypot(u - x + (offset ? 144 * iconScale : 0), v - z + (offset ? 64 * iconScale : 0)) <= 72 * iconScale) return [u, v]
   }
   for (const i of g.player.found) {
     const pt = landmarks[i]
-    if (pt && Math.hypot(pt[0] - x, pt[1] - z) < 64) return pt.slice(0, 2)
+    if (pt && Math.hypot(pt[0] - x, pt[1] - z) < 64 * iconScale) return pt.slice(0, 2)
   }
-  return gap(x) < gap(z) ? [grid(x), z] : [x, grid(z)]
+  const road = metropolis().nearest(x, z)
+  return road ? [road.x, road.z] : [g.s.x, g.s.z]
 }
 function circle(c, x, y, r, fill, stroke = ink, w = 3) {
   c.beginPath()
@@ -217,10 +239,11 @@ export function drawMap(canvas, g, full = false, guidance) {
     mid = canvas.width / 2,
     { player, race, waypoint } = g,
     s = g.focus ?? g.s
-  const x = full ? 0 : s.x,
-    z = full ? 0 : s.z,
+  const view = g.mapView || { x: 0, z: 0, r: MAP_RADIUS }
+  const x = full ? view.x : s.x,
+    z = full ? view.z : s.z,
     angle = full ? 0 : -(s.view ?? s.yaw),
-    r = full ? 1760 : 185,
+    r = full ? view.r : 185,
     scale = mid / r
   const target = race ? race.point : waypoint
   c.save()

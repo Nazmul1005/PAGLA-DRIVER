@@ -36,7 +36,7 @@ This single-player arcade racer runs offline in one HTML file. Your browser gene
 
 [Watch the eight division clips](https://nazmul1005.github.io/PAGLA-DRIVER/#cities). Select a city and choose **Watch** for a six-second drive and a moving view of its landmark.
 
-Press <kbd>B</kbd> from the main menu or free roam to change divisions. Each city loads separately, with its own Bengali signs, river crossings and seven discovery points. The routes are fictional and share a 3.2 km × 3.2 km street grid. Keep left.
+Press <kbd>B</kbd> from the main menu or free roam to change divisions. Each city loads separately, with its own Bengali signs, river crossings and seven discovery points. The fictional 3.2 km × 3.2 km downtown grid connects to curved metropolitan streets, riverbanks and neighborhoods within a larger irregular boundary. The map, waypoint routes, road surfaces and recovery points follow the expanded street network. Keep left.
 
 | Choose your next drive | Pick a destination |
 | --- | --- |

@@ -353,13 +353,7 @@ try {
     await render()
     assert(
       await page.evaluate(
-        () =>
-          !paglaDriver.fx.sun.castShadow &&
-          // Reflections off means no asphalt carries the mirror pass. The
-          // dirt country lanes keep their own surface either way.
-          paglaDriver.roads.segments.every(
-            (m) => m.material === paglaDriver.roads.dry || m.material === paglaDriver.roads.track,
-          ),
+        () => !paglaDriver.fx.sun.castShadow && paglaDriver.roads.segments.every((m) => m.material === paglaDriver.roads.dry),
       ),
     )
     await page.locator('[name=shadows]').check()

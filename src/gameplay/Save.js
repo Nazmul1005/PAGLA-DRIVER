@@ -1,4 +1,5 @@
 import {city,divisions} from '../world/Bangladesh.js'
+import { MAP_RADIUS } from '../world/CityPlan.js'
 import { events } from './Race.js'
 import { defaults } from '../core/Input.js'
 import { cars } from '../vehicles/Cars.js'
@@ -69,7 +70,7 @@ function indices(values, count) {
 function cityState(state) {
   const place = state?.place
   const valid = Array.isArray(place) && place.length === 3 && place.every(Number.isFinite) &&
-    Math.abs(place[0]) < 1614 && Math.abs(place[1]) < 1614
+    Math.abs(place[0]) < MAP_RADIUS && Math.abs(place[1]) < MAP_RADIUS
   return { place: valid ? place : [-4, 80, 0], found: indices(state?.found, landmarks.length) }
 }
 export function load() {
