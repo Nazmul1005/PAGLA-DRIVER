@@ -2,6 +2,26 @@ import { mobileProfile } from './Device.js'
 
 const pixels = [1280 * 720, 1920 * 1080, 2560 * 1440]
 
+// Input, physics and drawing share one animation frame. Limit catch-up work
+// after a stall so it cannot keep the main thread behind on the next frame.
+export class FixedClock {
+  bank = 0
+  constructor(step, maximum = 8) {
+    this.step = step
+    this.maximum = maximum
+  }
+  reset() {
+    this.bank = 0
+  }
+  advance(seconds) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return 0
+    this.bank += Math.min(seconds, this.step * this.maximum)
+    const ticks = Math.min(this.maximum, Math.floor((this.bank + 1e-10) / this.step))
+    this.bank = Math.max(0, this.bank - ticks * this.step)
+    return ticks
+  }
+}
+
 // Window mode follows the display shape with a bounded pixel count. Explicit
 // resolutions and render scale remain available for players choosing detail.
 export function renderSize(width, height, dpr, opt, adaptive = 1, mobile = false) {
@@ -36,7 +56,10 @@ export class FrameBudget {
   fast = 0
   constructor(mobile = false) {
     this.mobile = mobile
-    this.minimum = mobile ? 0.7 : 0.5
+    // High-density phones must be able to reach CSS-pixel resolution when
+    // their GPU is overloaded. renderSize keeps the automatic image at least
+    // that sharp, and Maximum clarity still holds the player's chosen size.
+    this.minimum = mobile ? 0.4 : 0.5
     this.slowFrame = mobile ? 1 / 27 : 0.022
     this.fastFrame = mobile ? 1 / 34 : 0.018
     this.warmup = mobile ? 2 : 0

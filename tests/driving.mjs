@@ -8,6 +8,7 @@ import { Physics, step } from '../src/vehicles/Physics.js'
 import { Obstacles } from '../src/world/Layout.js'
 import { Life } from '../src/world/Life.js'
 import { lines } from '../src/audio/Dialogue.js'
+import { FixedClock } from '../src/core/Performance.js'
 
 // The interface resolves its two canvas containers at module load.
 globalThis.document = { getElementById: () => null }
@@ -18,6 +19,7 @@ const coast = { gas: 0, stop: 0, turn: 0, hand: false }
 function game() {
   return Object.assign(Object.create(Game.prototype), {
     s: new Physics(),
+    simulation: new FixedClock(step),
     time: 0,
     player: profile(),
     world: new Obstacles(),
@@ -28,6 +30,26 @@ function game() {
     persist() {},
   })
 }
+
+test('Rendered driving polls held input before bounded physics steps and clears paused time', () => {
+  const g = game(), inputs = []
+  g.mode = 'drive'
+  g.input = { gas: 0, poll() { this.gas = 1 } }
+  g.tick = () => inputs.push(g.input.gas)
+  g.advance(1 / 30)
+  assert.deepEqual(inputs, [1, 1, 1, 1])
+  g.advance(0.5)
+  assert.equal(inputs.length, 12, 'a stall adds at most eight physics steps')
+  g.mode = 'pause'
+  g.advance(10)
+  assert.equal(inputs.length, 12)
+  g.mode = 'drive'
+  g.advance(1 / 60)
+  assert.equal(inputs.length, 14, 'resume has no accumulated paused work')
+  g.tick = () => { inputs.push(g.input.gas); g.mode = 'results' }
+  g.advance(1 / 30)
+  assert.equal(inputs.length, 15, 'a result stops the remaining physics steps')
+})
 
 test('Bengali reactions rotate and never stack during a crash, including in races', () => {
   for (const racing of [false, true]) {

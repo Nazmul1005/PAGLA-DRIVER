@@ -12,6 +12,7 @@ import { lines } from '../audio/Dialogue.js'
 import { Rig, cameraNames } from './Camera.js'
 import { Input, defaults } from './Input.js'
 import { touchDevice, mobileProfile } from './Device.js'
+import { FixedClock } from './Performance.js'
 import { Interface } from '../ui/Interface.js'
 export class Game {
   s = new Physics()
@@ -29,6 +30,7 @@ export class Game {
   constructor() {
     this.touch = touchDevice()
     this.display = mobileProfile()
+    this.simulation = new FixedClock(step, this.touch ? 8 : 12)
     Object.assign(this, load())
     this.city=selectCity(this.player.division)
     refreshLandmarks()
@@ -48,23 +50,13 @@ export class Game {
     document.addEventListener('visibilitychange', visibility)
     if (document.hidden) visibility()
     this.show('home')
-    let prev = performance.now(),
-      bank = 0
-    setInterval(() => {
-      const now = performance.now()
-      bank += Math.min(0.25, (now - prev) * 0.001)
-      prev = now
-      if (document.hidden) {
-        bank = 0
-        return
-      }
-      this.input.poll()
-      while (bank >= step) {
-        if (this.mode === 'drive') this.tick()
-        bank -= step
-      }
-    }, this.touch ? 1000 / 60 : 6)
     addEventListener('pagehide', () => save(this))
+  }
+  advance(seconds) {
+    this.input.poll()
+    if (this.mode !== 'drive') return this.simulation.reset()
+    const ticks = this.simulation.advance(seconds)
+    for (let i = 0; i < ticks && this.mode === 'drive'; i++) this.tick()
   }
   persist() {
     if (!save(this)) this.ui.note('Browser storage unavailable · Session only')
@@ -75,6 +67,7 @@ export class Game {
     this.preview = p.index
   }
   show(mode, back = false) {
+    this.simulation?.reset()
     this.input.reset(false)
     this.clearReaction()
     if (this.mode === 'drive') this.persist()

@@ -110,6 +110,8 @@ Portrait and landscape both work; landscape shows more of the road. Controls acc
 
 **Mobile image clarity:** Open **Pause → Settings → Image clarity**. **Automatic** chooses a device-based resolution and accepts steady 30 FPS without continually reducing detail. **Maximum** keeps the sharpest supported resolution within the mobile pixel limit and may run slower. **Battery saver** uses a lower pixel density. Keep **Render scale** at **1** for normal clarity. Mobile rendering uses anti-aliasing and texture filtering, and Cinematic does not add distance or speed blur on touch devices. Fixed 720p, 1080p and 1440p resolutions use the screen's short edge, so rotating into portrait does not make the scene narrow and blurry.
 
+Nearby streets prepare before play to reduce pauses when you accelerate into a new view. Input and physics update together with each drawn frame, with bounded catch-up after a stall. Automatic clarity can reduce GPU load further on slower phones while keeping at least one rendered pixel per CSS pixel.
+
 Steering eases into turns and back to center. Braking takes priority if you press both pedals. To reverse, release the accelerator and keep holding the brake for a quarter of a second after you stop.
 
 | Action | Keyboard or pointer | Standard gamepad |
@@ -166,6 +168,7 @@ npx playwright install chromium
 node scripts/check.mjs gpu suite launcher
 node scripts/check-mobile.mjs
 node scripts/check-clarity.mjs
+node scripts/perf.mjs --mobile --cpu 6 --duration 7000
 node scripts/check.mjs metal suite
 node scripts/check.mjs metal pedestrians
 node scripts/check.mjs gpu travel

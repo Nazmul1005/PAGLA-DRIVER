@@ -16,6 +16,41 @@ export async function startRenderer(gl = false) {
   document.getElementById('view').replaceChildren(renderer.domElement)
   return renderer
 }
+
+// City meshes animate through materials and instance buffers. Their object
+// transforms stay fixed, so avoid recomputing the whole city every frame.
+export function freezeTransforms(root) {
+  root.updateMatrixWorld(true)
+  root.traverse(object => {
+    object.matrixAutoUpdate = false
+    object.matrixWorldAutoUpdate = false
+  })
+}
+
+// Prepare nearby streets in every viewing direction before handing over
+// control. Otherwise their first buffer uploads and shader links interrupt
+// acceleration each time another batch enters the camera's view.
+export async function prepareScene(renderer, scene, camera, position, radius = 800) {
+  const states = [], sphere = new T.Sphere()
+  scene.updateMatrixWorld(true)
+  try {
+    scene.traverse(object => {
+      if (!object.isMesh) return
+      states.push([object, object.visible, object.frustumCulled])
+      if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere()
+      if (object.isInstancedMesh && !object.boundingSphere) object.computeBoundingSphere()
+      sphere.copy(object.boundingSphere ?? object.geometry.boundingSphere).applyMatrix4(object.matrixWorld)
+      object.visible = Math.hypot(sphere.center.x - position.x, sphere.center.z - position.z) < radius + sphere.radius
+      object.frustumCulled = false
+    })
+    await renderer.compileAsync(scene, camera)
+  } finally {
+    for (const [object, visible, culled] of states) {
+      object.visible = visible
+      object.frustumCulled = culled
+    }
+  }
+}
 // Preserve distant road markings and signs at oblique camera angles. Only
 // filter mipmapped surface textures; environment and render targets keep
 // their own sampling configuration. Run once per renderer/world/car load.

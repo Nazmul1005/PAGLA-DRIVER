@@ -1,10 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene, Vector3, Mesh, PlaneGeometry, MeshBasicMaterial, Texture, WebGLRenderTarget } from 'three'
-import { FrameBudget, renderSize } from '../src/core/Performance.js'
+import { Scene, Group, PerspectiveCamera, Vector3, Mesh, PlaneGeometry, MeshBasicMaterial, Texture, WebGLRenderTarget } from 'three'
+import { FixedClock, FrameBudget, renderSize } from '../src/core/Performance.js'
 import { studio } from '../src/core/Studio.js'
 import { touchDevice, mobileProfile } from '../src/core/Device.js'
-import { textureDetail } from '../src/core/Renderer.js'
+import { textureDetail, freezeTransforms, prepareScene } from '../src/core/Renderer.js'
+
+test('Fixed physics steps keep the same pace at common display refresh rates', () => {
+  for (const fps of [20, 30, 60, 90, 120, 144]) {
+    const clock = new FixedClock(1 / 120)
+    let ticks = 0
+    for (let frame = 0; frame < fps * 3; frame++) ticks += clock.advance(1 / fps)
+    assert.equal(ticks, 360, fps + ' FPS must advance three seconds of physics')
+    assert(clock.bank < 1 / 120)
+  }
+})
+
+test('A stalled frame has bounded catch-up work and leaves no backlog', () => {
+  const clock = new FixedClock(1 / 120)
+  assert.equal(clock.advance(2), 8)
+  assert.equal(clock.advance(1 / 60), 2, 'the next frame resumes normal work')
+  assert.equal(clock.advance(1 / 240), 0)
+  clock.reset()
+  assert.equal(clock.advance(1 / 240), 0, 'pausing discards the partial step')
+  for (const invalid of [NaN, Infinity, -1, 0]) assert.equal(clock.advance(invalid), 0)
+  assert.equal(clock.advance(1 / 240), 1)
+})
+
+test('Static city transforms keep their world placement across rendered frames', () => {
+  const scene = new Scene(), block = new Group(), mesh = new Mesh(new PlaneGeometry())
+  scene.add(block); block.add(mesh)
+  block.position.set(12, 3, -8)
+  block.rotation.y = 0.6
+  mesh.position.set(-4, 2, 5)
+  scene.updateMatrixWorld(true)
+  const before = mesh.matrixWorld.clone()
+  freezeTransforms(block)
+  let updates = 0
+  mesh.updateMatrix = () => updates++
+  for (let i = 0; i < 10; i++) scene.updateMatrixWorld()
+  assert.deepEqual(mesh.matrixWorld, before)
+  assert.equal(updates, 0, 'fixed scenery does not recompose matrices every frame')
+  mesh.geometry.dispose(); mesh.material.dispose()
+})
+
+test('Graphics preparation covers nearby offscreen streets and restores culling after success or failure', async () => {
+  const scene = new Scene(), camera = new PerspectiveCamera()
+  const geometry = new PlaneGeometry(), material = new MeshBasicMaterial()
+  const nearby = new Mesh(geometry, material), distant = new Mesh(geometry, material)
+  nearby.position.z = 300
+  nearby.visible = false
+  distant.position.x = 3000
+  scene.add(nearby, distant)
+  const check = () => {
+    assert.equal(nearby.visible, true, 'streets behind the camera are prepared too')
+    assert.equal(nearby.frustumCulled, false)
+    assert.equal(distant.visible, false, 'distant geometry is not uploaded at startup')
+  }
+  for (const fail of [false, true]) {
+    const renderer = { async compileAsync(root, lens) {
+      assert.equal(root, scene); assert.equal(lens, camera)
+      check()
+      if (fail) throw new Error('Device unavailable')
+    } }
+    const ready = prepareScene(renderer, scene, camera, { x: 0, z: 0 })
+    if (fail) await assert.rejects(ready, /Device unavailable/)
+    else await ready
+    assert.equal(nearby.visible, false)
+    assert.equal(distant.visible, true)
+    assert.equal(nearby.frustumCulled, true)
+    assert.equal(distant.frustumCulled, true)
+  }
+  geometry.dispose(); material.dispose()
+})
 
 test('Touch detection supports phones and explicit mobile play without changing desktop defaults', () => {
   assert.equal(touchDevice({}), false)
@@ -66,12 +134,12 @@ test('Mobile adaptation accepts stable 30 FPS, ignores startup and restores reso
   const budget = new FrameBudget(true)
   for (let i = 0; i < 120; i++) budget.sample(1 / 30)
   assert.equal(budget.scale, 1, 'steady 30 FPS must not make the image blurry')
-  for (let i = 0; i < 150; i++) budget.sample(1 / 20)
-  assert.equal(budget.scale, 0.7, 'sustained overload has a bounded reduction')
+  for (let i = 0; i < 300; i++) budget.sample(1 / 20)
+  assert.equal(budget.scale, 0.4, 'sustained overload can reach native CSS-pixel detail')
   for (let i = 0; i < 180; i++) budget.sample(1 / 30)
-  assert.equal(budget.scale, 0.7, 'stable 30 FPS does not keep reducing resolution')
+  assert.equal(budget.scale, 0.4, 'stable 30 FPS does not keep reducing resolution')
   for (let i = 0; i < 480; i++) budget.sample(1 / 60)
-  assert(budget.scale > 0.7)
+  assert(budget.scale > 0.4)
   budget.reset()
   for (let i = 0; i < 20; i++) budget.sample(0.1)
   assert.equal(budget.scale, 1, 'startup compilation receives a warmup period')

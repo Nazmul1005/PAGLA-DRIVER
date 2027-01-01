@@ -5,7 +5,7 @@ import { Life } from './world/Life.js'
 import { ParkingDriver } from './world/ParkingDriver.js'
 import { Sky } from './world/Sky.js'
 import { Effects } from './core/Effects.js'
-import { startRenderer, shadow, textureDetail } from './core/Renderer.js'
+import { startRenderer, shadow, textureDetail, freezeTransforms, prepareScene } from './core/Renderer.js'
 import { FrameBudget, renderSize } from './core/Performance.js'
 import { pose } from './core/Camera.js'
 import { Game } from './core/Game.js'
@@ -32,8 +32,9 @@ async function init() {
   const g = new Game(),
     scene = (g.scene = new T.Scene()),
     camera = (g.camera = new T.PerspectiveCamera(60, 1, 0.039, 1060))
-  let world,city,roads,life,region
+  let world,city,roads,life,region,prepare = true
   g.loadWorld=()=>{
+    prepare = true
     if(region){
       scene.remove(region)
       const assets=new Set([roads.mirror,roads.grit,roads.dry,roads.wet,roads.water])
@@ -54,6 +55,10 @@ async function init() {
     city=new City(region,world.add)
     roads=g.roads=new Roads(region,world.add)
     life=g.life=new Life(region,world.add)
+    freezeTransforms(region)
+    // The reflection plane follows road elevation; all other city transforms
+    // remain fixed while their materials and instance data keep animating.
+    roads.plane.matrixAutoUpdate = roads.plane.matrixWorldAutoUpdate = true
     g.textureDetail?.(region)
   }
   g.loadWorld()
@@ -75,13 +80,14 @@ async function init() {
   function resize() {
     const { shadows } = g.opt
     const size = renderSize(innerWidth, innerHeight, devicePixelRatio, g.opt, adaptive, g.touch && g.display)
-    camera.aspect = Math.max(1, innerWidth) / Math.max(1, innerHeight)
-    camera.updateProjectionMatrix()
-    renderer.setSize(
-      size.width,
-      size.height,
-      false,
-    )
+    const aspect = Math.max(1, innerWidth) / Math.max(1, innerHeight)
+    if (camera.aspect !== aspect) {
+      camera.aspect = aspect
+      camera.updateProjectionMatrix()
+    }
+    const canvas = renderer.domElement
+    if (canvas.width !== size.width || canvas.height !== size.height)
+      renderer.setSize(size.width, size.height, false)
     const shadowsOn = shadows && !safe
     if (fx.sun.castShadow !== shadowsOn) {
       fx.sun.castShadow = shadowsOn
@@ -114,6 +120,7 @@ async function init() {
     g.textureDetail(scene)
     g.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
     fx.post = null
+    prepare = true
     renderer.onDeviceLost = () => fallback(new Error('Device unavailable'))
     resize()
     changing = false
@@ -142,6 +149,7 @@ async function init() {
     const elapsed = (now - prev) * 0.001,
       dt = clamp(elapsed, 0, 0.125)
     prev = now
+    g.advance(elapsed)
     const { mode, opt, s, player, rig } = g,
       home = mode === 'home' || mode === 'garage' || (g.stack.includes('home') && mode !== 'tour'),
       drive = mode === 'drive',
@@ -188,6 +196,21 @@ async function init() {
     g.parkingDriver.update(x, z, motion, sky.night, !home && !tour && !g.race)
     markers.update(g.race, motion, !home && !tour, sky.night)
     g.sound.update(s, opt, sky.rain, life.train, parking(x, z) || tunnel(x, z), drive, walker)
+    if (prepare) {
+      prepare = false
+      changing = true
+      boot.hidden = false
+      boot.textContent = 'Preparing streets…'
+      prepareScene(renderer, scene, camera, { x, z }).then(() => {
+        changing = false
+        prev = performance.now()
+        budget.resetWindow()
+      }).catch(error => {
+        changing = false
+        fallback(error)
+      })
+      return
+    }
     try {
       fx.render(renderer, camera, q, home, s.speed, g.touch)
     } catch (e) {

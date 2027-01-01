@@ -21,10 +21,15 @@ const {
     {
       name: 'three',
       setup(b) {
-        // Stay below 16 KiB uniform blocks on WebGL2. Three uses attributes above this cutoff.
-        b.onLoad({ filter: /three[.]webgpu[.]js$/ }, ({ path }) => ({
-          contents: read(path).replace('if ( count <= 1000 )', 'if ( count <= 255 )'),
-        }))
+        // Use matrix attributes for every instance batch. Uniform arrays bake
+        // each batch's size into its shader, causing new compilation stalls as
+        // streets enter view. Attributes share programs across batch sizes and
+        // also stay within WebGL2's 16 KiB uniform-block limit.
+        b.onLoad({ filter: /three[.]webgpu[.]js$/ }, ({ path }) => {
+          const source = read(path), cutoff = 'if ( count <= 1000 )'
+          if (!source.includes(cutoff)) throw new Error('Three instancing setup changed; review the matrix attribute transform')
+          return { contents: source.replace(cutoff, 'if ( false )') }
+        })
         b.onResolve({ filter: /^three$/ }, () => ({
           path: fileURLToPath(import.meta.resolve('three/webgpu')),
         }))

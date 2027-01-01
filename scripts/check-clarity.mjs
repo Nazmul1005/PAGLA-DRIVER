@@ -100,6 +100,17 @@ try {
           paglaDriver.renderer.domElement.height === size.height,
         maximum,
       )
+      assert.equal(await page.evaluate(() => {
+        const g = paglaDriver, original = g.renderer.setSize
+        let allocations = 0
+        g.renderer.setSize = function (...args) {
+          allocations++
+          return original.apply(this, args)
+        }
+        try { g.resize(); g.resize() }
+        finally { g.renderer.setSize = original }
+        return allocations
+      }), 0, 'unchanged resolution does not reallocate the drawing buffer')
       // Cinematic mobile play must not reintroduce depth or speed blur.
       await page.getByRole('combobox', { name: 'Graphics', exact: true }).selectOption('2')
       await page.waitForFunction(() => !!paglaDriver.fx.post)

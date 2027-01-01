@@ -138,6 +138,49 @@ try {
     'Portrait: real multi-touch steering, acceleration and camera drag work together',
   )
 
+  // Hold a real touch while Chrome runs with a slow CPU and a simulated
+  // long frame. Every input poll must keep the pedal held, and the next
+  // rendered frame must not attempt an unbounded physics catch-up.
+  await page.evaluate(() => {
+    const g = paglaDriver
+    g.s.reset(-4, 80, 0)
+    const poll = g.input.poll, advance = g.advance
+    window.drivingCheck = { released: 0, polls: 0, maxTicks: 0 }
+    g.input.poll = function () {
+      poll.call(this)
+      drivingCheck.polls++
+      if (this.gas !== 1) drivingCheck.released++
+    }
+    g.advance = function (dt) {
+      const before = this.time
+      advance.call(this, dt)
+      drivingCheck.maxTicks = Math.max(drivingCheck.maxTicks, Math.round((this.time - before) * 120))
+    }
+    window.restoreDrivingCheck = () => { g.input.poll = poll; g.advance = advance }
+  })
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  await touch('touchStart', [await point('gas', 1)])
+  await page.waitForFunction(() => paglaDriver.input.gas === 1)
+  await page.evaluate(() => {
+    drivingCheck.released = drivingCheck.polls = 0
+    // Advancing the clock directly avoids making this regression check
+    // depend on the host machine's scheduling of an artificial busy loop.
+    paglaDriver.advance(0.25)
+  })
+  await page.waitForTimeout(2200)
+  const continuous = await page.evaluate(() => {
+    restoreDrivingCheck()
+    return { ...drivingCheck, distance: paglaDriver.s.travel }
+  })
+  await touch('touchEnd', [])
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  await idle()
+  assert.equal(continuous.released, 0, 'held acceleration never drops between frames')
+  assert.ok(continuous.polls >= 10 && continuous.distance > 5)
+  assert.ok(continuous.maxTicks <= 8, 'a mobile frame advances at most eight physics steps')
+  await page.evaluate(() => paglaDriver.s.reset(-4, 80, 0))
+  console.log('Throttled driving keeps acceleration held and bounds long-frame catch-up')
+
   gas = await point('gas', 1)
   const brake = await point('stop', 2)
   await touch('touchStart', [gas, brake])
